@@ -1,0 +1,75 @@
+{
+  "titre": "Et si les enfants prenaient la place des adultes ?",
+  "voix": "fr-FR-HenriNeural",
+  "vitesse": "-4%",
+  "scenes": [
+    {
+      "decor": "chambre",
+      "texte": "Et si un matin, les enfants prenaient la place des adultes ?",
+      "personnages": [
+        {"type": "heros", "x": 0.5, "anim": "parle", "taille": 1.15}
+      ]
+    },
+    {
+      "decor": "salon",
+      "texte": "Tu allumes la télé, et là, flash spécial : à partir d'aujourd'hui, ce sont les enfants qui dirigent le monde.",
+      "personnages": [
+        {"type": "heros", "x": 0.72, "anim": "saute", "expression": "surpris"}
+      ]
+    },
+    {
+      "decor": "classe",
+      "texte": "Les adultes, eux, retournent à l'école. Ton père lève la main pour aller aux toilettes, et ta mère se fait punir pour avoir bavardé.",
+      "personnages": [
+        {"type": "papa", "x": 0.28, "anim": "leve_main", "pupitre": true},
+        {"type": "maman", "x": 0.72, "anim": "parle", "pupitre": true}
+      ]
+    },
+    {
+      "decor": "bureau",
+      "texte": "Ton meilleur ami Léo devient président. Sa première loi : des bonbons au petit-déjeuner, et les devoirs sont interdits pour toujours.",
+      "personnages": [
+        {"type": "leo", "x": 0.42, "anim": "parle"},
+        {"type": "heros", "x": 0.82, "anim": "saute"}
+      ]
+    },
+    {
+      "decor": "ville",
+      "texte": "Toi, tu deviens chauffeur de bus. Tu as dix ans, tu touches à peine les pédales, mais tu as un volant, et ça te suffit.",
+      "objets": [
+        {"type": "bus", "x0": -0.45, "x1": 0.55}
+      ]
+    },
+    {
+      "decor": "chaos",
+      "texte": "Sauf qu'au bout de trois jours, plus rien ne marche. Personne ne sait payer les factures, les magasins sont vides, et ton bus a fini dans la fontaine.",
+      "personnages": [
+        {"type": "heros", "x": 0.3, "anim": "panique", "expression": "surpris"},
+        {"type": "leo", "x": 0.7, "anim": "panique", "expression": "surpris"}
+      ]
+    },
+    {
+      "decor": "salon",
+      "texte": "Alors tu rentres à la maison, pour supplier tes parents de reprendre leur place.",
+      "personnages": [
+        {"type": "heros", "x0": 1.15, "x1": 0.7, "anim": "marche"}
+      ]
+    },
+    {
+      "decor": "salon",
+      "texte": "Mais ta mère, assise devant ses coloriages, te regarde et sourit : désolée mon chéri… on a voté. On reste des enfants pour toujours.",
+      "personnages": [
+        {"type": "maman", "x": 0.55, "anim": "parle"},
+        {"type": "papa", "x": 0.25, "anim": "saute"},
+        {"type": "heros", "x": 0.84, "anim": "idle", "expression": "surpris"}
+      ]
+    },
+    {
+      "decor": "chambre",
+      "texte": "Et toi, tu ferais quoi si ça t'arrivait ?",
+      "personnages": [
+        {"type": "heros", "x": 0.5, "anim": "parle", "taille": 1.3}
+      ]
+    }
+  ]
+}
