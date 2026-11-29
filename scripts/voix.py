@@ -16,13 +16,13 @@ def _lire_wav(chemin):
     return data.astype(np.float32) / 32768.0
 
 
-async def _tts(texte, voix, vitesse, mp3):
+async def _tts(texte, voix, vitesse, hauteur, mp3):
     import edge_tts
 
     try:
-        com = edge_tts.Communicate(texte, voix, rate=vitesse, boundary="WordBoundary")
+        com = edge_tts.Communicate(texte, voix, rate=vitesse, pitch=hauteur, boundary="WordBoundary")
     except TypeError:  # anciennes versions d'edge-tts
-        com = edge_tts.Communicate(texte, voix, rate=vitesse)
+        com = edge_tts.Communicate(texte, voix, rate=vitesse, pitch=hauteur)
     mots = []
     with open(mp3, "wb") as f:
         async for bloc in com.stream():
@@ -61,14 +61,14 @@ def _horaires_estimes(texte):
     return mots, t
 
 
-def scene_audio(texte, voix, vitesse, dossier, n, hors_ligne=False):
+def scene_audio(texte, voix, vitesse, hauteur, dossier, n, hors_ligne=False):
     """Renvoie (signal mono float32 à 44,1 kHz, liste de mots horodatés)."""
     if hors_ligne:
         mots, duree = _horaires_estimes(texte)
         return np.zeros(int(duree * SR), dtype=np.float32), mots
     mp3 = dossier / f"scene{n:02d}.mp3"
     wav = dossier / f"scene{n:02d}.wav"
-    mots = asyncio.run(_tts(texte, voix, vitesse, mp3))
+    mots = asyncio.run(_tts(texte, voix, vitesse, hauteur, mp3))
     subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", str(mp3),
                     "-ac", "1", "-ar", str(SR), str(wav)], check=True)
     signal = _lire_wav(wav)
@@ -80,3 +80,32 @@ def scene_audio(texte, voix, vitesse, dossier, n, hors_ligne=False):
             m["fin"] *= echelle
         return signal, mots
     return signal, _marquer_ponctuation(re.sub(r"\s+", " ", texte), mots)
+
+
+# égaliseur + compression + petite réverbération : voix plus chaude, plus pleine, plus douce
+FILTRE_VOIX = ",".join([
+    "highpass=f=75",
+    "equalizer=f=160:t=q:w=1.0:g=2.5",     # chaleur
+    "equalizer=f=3000:t=q:w=1.4:g=-2",     # moins agressif
+    "equalizer=f=8000:t=q:w=1.0:g=1.5",    # un peu d'air
+    "acompressor=threshold=-21dB:ratio=3:attack=8:release=180:makeup=2",
+    "aecho=0.9:0.85:35|60:0.10|0.06",      # pièce douce
+])
+
+
+def embellir(signal, dossier):
+    """Passe la voix complète dans les filtres ffmpeg."""
+    brut, propre = dossier / "voix_brute.wav", dossier / "voix_propre.wav"
+    ecrire_wav(brut, signal)
+    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", str(brut), "-af", FILTRE_VOIX,
+                    "-ac", "1", "-ar", str(SR), str(propre)], check=True)
+    sortie = _lire_wav(propre)[: len(signal)]
+    return np.pad(sortie, (0, len(signal) - len(sortie)))
+
+
+def ecrire_wav(chemin, signal):
+    with wave.open(str(chemin), "wb") as w:
+        w.setnchannels(1)
+        w.setsampwidth(2)
+        w.setframerate(SR)
+        w.writeframes((np.clip(signal, -1, 1) * 32767).astype(np.int16).tobytes())
