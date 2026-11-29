@@ -9,7 +9,6 @@ import json
 import subprocess
 import sys
 import tempfile
-import wave
 from pathlib import Path
 
 import numpy as np
@@ -20,12 +19,32 @@ import dessin  # noqa: E402
 import musique  # noqa: E402
 import voix  # noqa: E402
 
-FPS = 30
-PAUSE = 0.45        # silence entre deux scènes (s)
-FIN = 1.4           # temps laissé à la fin (s)
+FPS = 60
+PAUSE = 0.55        # silence entre deux scènes (s)
+FIN = 1.6           # temps laissé à la fin (s)
+FONDU = 0.4         # durée du fondu entre deux scènes (s)
 SR = voix.SR
 L, H = dessin.L, dessin.H
 Y_SOUS_TITRES = 820
+
+
+def doux(x):
+    """Courbe d'accélération douce (ease-in-out)."""
+    x = min(1.0, max(0.0, x))
+    return x * x * (3 - 2 * x)
+
+
+def sortie_douce(x):
+    """Ralentit en arrivant (ease-out)."""
+    x = min(1.0, max(0.0, x))
+    return 1 - (1 - x) ** 3
+
+
+def rebond_sortie(x):
+    """Petit dépassement puis retour (ease-out-back) pour l'effet « pop »."""
+    x = min(1.0, max(0.0, x))
+    c = 1.7
+    return 1 + (c + 1) * (x - 1) ** 3 + c * (x - 1) ** 2
 
 
 # --------------------------------------------------------------------- sous-titres
@@ -55,7 +74,6 @@ def image_sous_titre(bloc, t):
     mots = [m["mot"].upper() for m in bloc["mots"]]
     esp = 26
     largeurs = [f.getlength(m) for m in mots]
-    # retour à la ligne si trop large
     lignes, ligne, larg = [], [], 0
     for i, w in enumerate(largeurs):
         if ligne and larg + esp + w > 960:
@@ -65,7 +83,7 @@ def image_sous_titre(bloc, t):
         larg += w + (esp if len(ligne) > 1 else 0)
     lignes.append(ligne)
     h_ligne = 120
-    img = Image.new("RGBA", (1040, h_ligne * len(lignes) + 40), (0, 0, 0, 0))
+    img = Image.new("RGBA", (1040, h_ligne * len(lignes) + 50), (0, 0, 0, 0))
     d = ImageDraw.Draw(img)
     for n, ligne in enumerate(lignes):
         total = sum(largeurs[i] for i in ligne) + esp * (len(ligne) - 1)
@@ -73,14 +91,18 @@ def image_sous_titre(bloc, t):
         for i in ligne:
             m = bloc["mots"][i]
             actif = m["debut"] <= t < m["fin"] + 0.08
-            d.text((x, 20 + n * h_ligne), mots[i], font=f, fill="#ffe14d" if actif else "#ffffff",
+            y = 20 + n * h_ligne
+            d.text((x + 5, y + 8), mots[i], font=f, fill=(0, 0, 0, 110), stroke_width=11, stroke_fill=(0, 0, 0, 110))
+            d.text((x, y), mots[i], font=f, fill="#ffe14d" if actif else "#ffffff",
                    stroke_width=11, stroke_fill="#000000")
             x += largeurs[i] + esp
-    # petit effet « pop » quand le bloc apparaît
+    # apparition « pop » douce + fondu
     age = t - bloc["debut"]
-    zoom = 1.0 + 0.18 * max(0.0, 1 - age / 0.12)
-    if zoom > 1.001:
-        img = img.resize((int(img.width * zoom), int(img.height * zoom)), Image.BILINEAR)
+    zoom = 0.82 + 0.18 * rebond_sortie(age / 0.2)
+    img = img.resize((max(1, int(img.width * zoom)), max(1, int(img.height * zoom))), Image.BILINEAR)
+    if age < 0.08:
+        alpha = img.getchannel("A").point(lambda a: int(a * age / 0.08))
+        img.putalpha(alpha)
     return img
 
 
@@ -96,8 +118,9 @@ def bandeau_titre(titre):
             ligne = essai
     lignes.append(ligne)
     h = 80 * len(lignes) + 50
-    img = Image.new("RGBA", (960, h), (0, 0, 0, 0))
+    img = Image.new("RGBA", (980, h + 14), (0, 0, 0, 0))
     d = ImageDraw.Draw(img)
+    d.rounded_rectangle([12, 14, 979, h + 13], radius=36, fill=(0, 0, 0, 90))  # ombre
     d.rounded_rectangle([0, 0, 959, h - 1], radius=36, fill="#ffffff", outline="#000000", width=8)
     for i, l in enumerate(lignes):
         d.text((480 - f.getlength(l) / 2, 25 + i * 80), l, font=f, fill="#111111")
@@ -105,25 +128,29 @@ def bandeau_titre(titre):
 
 
 # --------------------------------------------------------------------- scène
-def dessiner_scene(scene, cache, t_local, duree):
+def dessiner_scene(scene, n, cache, t_local, duree):
     fond, devant = cache[scene["decor"]]
     img = fond.copy()
-    d = ImageDraw.Draw(img)
+    d = ImageDraw.Draw(img, "RGBA")
     prog = min(1.0, t_local / max(duree, 0.1))
+
+    if scene["decor"] == "ville":
+        dessin.nuages(d, t_local + n * 7)
 
     for obj in scene.get("objets", []):
         if obj["type"] == "bus":
-            x = (obj["x0"] + (obj["x1"] - obj["x0"]) * min(1, prog * 1.6)) * L
+            x = (obj["x0"] + (obj["x1"] - obj["x0"]) * sortie_douce(prog * 1.5)) * L
             calque, pos = dessin.dessiner_bus(d, x, t_local)
             img.paste(calque, pos, calque)
-            d = ImageDraw.Draw(img)
+            d = ImageDraw.Draw(img, "RGBA")
 
     persos = sorted(scene.get("personnages", []), key=lambda p: dessin.PERSOS[p["type"]].get("echelle", 1), reverse=True)
     for p in persos:
         spec = {**dessin.PERSOS[p["type"]], **p.get("style", {})}
         if "x0" in p:
-            x = p["x0"] + (p["x1"] - p["x0"]) * min(1, prog * 1.5)
-            anim = p.get("anim", "marche") if prog * 1.5 < 1 else "idle"
+            avance = prog * 1.5
+            x = p["x0"] + (p["x1"] - p["x0"]) * sortie_douce(avance)
+            anim = p.get("anim", "marche") if avance < 0.92 else "idle"
         else:
             x, anim = p["x"], p.get("anim", "idle")
         decal = sum(map(ord, p["type"])) % 100 / 37  # décale les animations entre persos
@@ -135,37 +162,49 @@ def dessiner_scene(scene, cache, t_local, duree):
     if devant is not None:
         img.paste(devant, (0, 0), devant)
 
-    # zoom caméra : petit « punch » au début de chaque scène puis lent zoom avant
-    z = 1.0 + 0.045 * prog + 0.07 * max(0.0, 1 - t_local / 0.3) ** 2
+    # caméra : lent zoom avant + léger travelling, sens alterné à chaque scène
+    e = doux(prog)
+    z = 1.0 + 0.07 * e
+    sens = 1 if n % 2 == 0 else -1
     cw, ch = L / z, H / z
-    x0, y0 = (L - cw) / 2, (H - ch) * 0.62
-    return img.resize((L, H), Image.BILINEAR, box=(x0, y0, x0 + cw, y0 + ch))
+    x0 = (L - cw) / 2 + sens * (L - cw) * 0.35 * (e - 0.5)
+    y0 = (H - ch) * 0.62
+    return img.resize((L, H), Image.BICUBIC, box=(x0, y0, x0 + cw, y0 + ch))
 
 
 # --------------------------------------------------------------------- principal
 def fabriquer(chemin_histoire, sortie, hors_ligne=False):
     histoire = json.loads(Path(chemin_histoire).read_text(encoding="utf-8"))
     tmp = Path(tempfile.mkdtemp(prefix="etsi_"))
-    voix_nom = histoire.get("voix", "fr-FR-HenriNeural")
+    voix_nom = histoire.get("voix", "fr-FR-RemyMultilingualNeural")
     vitesse = histoire.get("vitesse", "+0%")
+    hauteur = histoire.get("hauteur", "+0Hz")
+    duree_min = float(histoire.get("duree_min", 0))
 
     print("1/4 Voix off…")
-    morceaux, scenes, tous_mots, t = [], [], [], 0.3
-    morceaux.append(np.zeros(int(0.3 * SR), dtype=np.float32))
-    for n, sc in enumerate(histoire["scenes"]):
-        signal, mots = voix.scene_audio(sc["texte"], voix_nom, vitesse, tmp, n, hors_ligne)
-        duree = len(signal) / SR + PAUSE + (FIN if n == len(histoire["scenes"]) - 1 else 0)
-        scenes.append({**sc, "debut": t, "duree": duree})
+    pistes = [voix.scene_audio(sc["texte"], voix_nom, vitesse, hauteur, tmp, n, hors_ligne)
+              for n, sc in enumerate(histoire["scenes"])]
+    nb = len(pistes)
+    debut_voix = 0.4
+    base = debut_voix + sum(len(s) / SR + PAUSE for s, _ in pistes) + FIN
+    bonus = max(0.0, duree_min - base) / nb  # allonge les pauses si la vidéo est trop courte
+
+    morceaux, scenes, tous_mots, t = [np.zeros(int(debut_voix * SR), dtype=np.float32)], [], [], debut_voix
+    for n, (signal, mots) in enumerate(pistes):
+        duree = len(signal) / SR + PAUSE + bonus + (FIN if n == nb - 1 else 0)
+        scenes.append({**histoire["scenes"][n], "debut": t if n else 0.0, "duree": duree + (t if n == 0 else 0)})
         for m in mots:
             tous_mots.append({**m, "debut": m["debut"] + t, "fin": m["fin"] + t, "scene": n})
         morceaux.append(signal)
         morceaux.append(np.zeros(int((duree - len(signal) / SR) * SR), dtype=np.float32))
         t += duree
     narration = np.concatenate(morceaux)
+    if not hors_ligne:
+        narration = voix.embellir(narration, tmp)
     duree_totale = len(narration) / SR
     print(f"   durée : {duree_totale:.1f} s")
 
-    print("2/4 Musique…")
+    print("2/4 Musique et effets…")
     if histoire.get("musique"):
         fichier = Path(chemin_histoire).parent / histoire["musique"]
         brut = tmp / "musique.wav"
@@ -175,14 +214,16 @@ def fabriquer(chemin_histoire, sortie, hors_ligne=False):
     else:
         fond_musical = musique.generer(duree_totale)
     fond_musical = np.pad(fond_musical, (0, max(0, len(narration) - len(fond_musical))))[: len(narration)]
-    mix = narration * 0.95 + fond_musical * histoire.get("volume_musique", 0.13)
+    v = histoire.get("volume_musique", 1.0)
+    fond_musical = musique.baisser_sous_voix(fond_musical, narration, fort=0.20 * v, doux=0.075 * v)
+    mix = narration + fond_musical
+    for n, sc in enumerate(scenes[1:], start=1):  # whoosh à chaque changement de scène
+        w = musique.whoosh(graine=n) * 0.07
+        a = max(0, int((sc["debut"] - 0.2) * SR))
+        mix[a:a + len(w)] += w[: len(mix) - a]
     mix /= max(1.0, np.abs(mix).max() / 0.98)
     audio = tmp / "audio.wav"
-    with wave.open(str(audio), "wb") as w:
-        w.setnchannels(1)
-        w.setsampwidth(2)
-        w.setframerate(SR)
-        w.writeframes((mix * 32767).astype(np.int16).tobytes())
+    voix.ecrire_wav(audio, mix)
 
     print("3/4 Images + montage…")
     blocs = []
@@ -196,8 +237,10 @@ def fabriquer(chemin_histoire, sortie, hors_ligne=False):
         ["ffmpeg", "-y", "-loglevel", "error",
          "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{L}x{H}", "-r", str(FPS), "-i", "-",
          "-i", str(audio),
-         "-c:v", "libx264", "-preset", "veryfast", "-crf", "20", "-pix_fmt", "yuv420p",
-         "-c:a", "aac", "-b:a", "160k", "-ac", "2", "-shortest", "-movflags", "+faststart", str(sortie)],
+         "-c:v", "libx264", "-preset", "medium", "-crf", "18", "-pix_fmt", "yuv420p", "-profile:v", "high",
+         "-af", "loudnorm=I=-14:TP=-1.5:LRA=11",
+         "-c:a", "aac", "-b:a", "192k", "-ar", "48000", "-ac", "2",
+         "-shortest", "-movflags", "+faststart", str(sortie)],
         stdin=subprocess.PIPE)
 
     nb_images = int(duree_totale * FPS)
@@ -207,10 +250,19 @@ def fabriquer(chemin_histoire, sortie, hors_ligne=False):
         while i_scene + 1 < len(scenes) and t >= scenes[i_scene + 1]["debut"]:
             i_scene += 1
         sc = scenes[i_scene]
-        img = dessiner_scene(sc, cache, t - sc["debut"], sc["duree"])
+        t_local = t - sc["debut"]
+        img = dessiner_scene(sc, i_scene, cache, t_local, sc["duree"])
+        if i_scene > 0 and t_local < FONDU:  # fondu enchaîné avec la scène d'avant
+            prec = scenes[i_scene - 1]
+            avant = dessiner_scene(prec, i_scene - 1, cache, prec["duree"] + t_local, prec["duree"])
+            img = Image.blend(avant, img, doux(t_local / FONDU))
 
-        if i_scene == 0:  # titre en haut pendant la première scène
-            img.paste(titre, ((L - titre.width) // 2, 170), titre)
+        if i_scene == 0:  # titre en haut pendant la première scène, avec apparition douce
+            a = rebond_sortie(t / 0.5)
+            tw = titre.resize((max(1, int(titre.width * (0.85 + 0.15 * a))), max(1, int(titre.height * (0.85 + 0.15 * a)))))
+            if t > sc["duree"] - 0.4:
+                tw.putalpha(tw.getchannel("A").point(lambda v: int(v * max(0, (sc["duree"] - t) / 0.4))))
+            img.paste(tw, ((L - tw.width) // 2, 170), tw)
         while i_bloc + 1 < len(blocs) and t >= blocs[i_bloc + 1]["debut"]:
             i_bloc += 1
         if blocs and blocs[i_bloc]["debut"] <= t < blocs[i_bloc]["fin"]:
