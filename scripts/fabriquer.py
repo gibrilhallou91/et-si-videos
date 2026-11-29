@@ -17,6 +17,7 @@ from PIL import Image, ImageDraw
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import dessin  # noqa: E402
 import musique  # noqa: E402
+import nuit  # noqa: E402
 import voix  # noqa: E402
 
 FPS = 60
@@ -106,6 +107,18 @@ def image_sous_titre(bloc, t):
     return img
 
 
+def badge(texte):
+    """Petite étiquette « JOUR 7 » en haut de l'écran."""
+    f = dessin.police(54)
+    w = int(f.getlength(texte)) + 90
+    img = Image.new("RGBA", (w + 12, 110), (0, 0, 0, 0))
+    d = ImageDraw.Draw(img)
+    d.rounded_rectangle([8, 12, w + 8, 106], radius=46, fill=(0, 0, 0, 100))
+    d.rounded_rectangle([0, 0, w, 94], radius=46, fill="#111111", outline="#ffd23f", width=6)
+    d.text((45, 14), texte, font=f, fill="#ffd23f")
+    return img
+
+
 def bandeau_titre(titre):
     f = dessin.police(58)
     mots, lignes, ligne = titre.upper().split(), [], ""
@@ -143,8 +156,11 @@ def dessiner_scene(scene, n, cache, t_local, duree):
             calque, pos = dessin.dessiner_bus(d, x, t_local)
             img.paste(calque, pos, calque)
             d = ImageDraw.Draw(img, "RGBA")
+        elif obj["type"] == "telescope":
+            nuit.dessiner_telescope(d, obj["x"])
 
     persos = sorted(scene.get("personnages", []), key=lambda p: dessin.PERSOS[p["type"]].get("echelle", 1), reverse=True)
+    lampes = []
     for p in persos:
         spec = {**dessin.PERSOS[p["type"]], **p.get("style", {})}
         if "x0" in p:
@@ -158,9 +174,18 @@ def dessiner_scene(scene, n, cache, t_local, duree):
                                   p.get("expression", "normal"), p.get("taille", 1.0))
         if p.get("pupitre"):
             dessin.dessiner_pupitre(d, x * L, s)
+        if p.get("lampe"):
+            lampes.append((x * L + (dessin.TRONC_L / 2 + dessin.BRAS_L) * s,
+                           dessin.SOL - (dessin.MEMBRE_H + dessin.TRONC_H * 0.45) * s, s))
 
     if devant is not None:
         img.paste(devant, (0, 0), devant)
+
+    decor = scene["decor"]
+    if decor in nuit.VOILE:  # ambiance de nuit : on assombrit, puis on ajoute les lumières
+        img = Image.blend(img, nuit.BLEU_NUIT, nuit.VOILE[decor])
+    if decor in nuit.NUIT:
+        nuit.lumieres(img, decor, t_local + n * 3, prog, lampes)
 
     # caméra : lent zoom avant + léger travelling, sens alterné à chaque scène
     e = doux(prog)
@@ -212,7 +237,7 @@ def fabriquer(chemin_histoire, sortie, hors_ligne=False):
                         "-t", str(duree_totale), "-ac", "1", "-ar", str(SR), str(brut)], check=True)
         fond_musical = voix._lire_wav(brut)
     else:
-        fond_musical = musique.generer(duree_totale)
+        fond_musical = musique.generer(duree_totale, histoire.get("ambiance", "douce"))
     fond_musical = np.pad(fond_musical, (0, max(0, len(narration) - len(fond_musical))))[: len(narration)]
     v = histoire.get("volume_musique", 1.0)
     fond_musical = musique.baisser_sous_voix(fond_musical, narration, fort=0.20 * v, doux=0.075 * v)
@@ -221,6 +246,12 @@ def fabriquer(chemin_histoire, sortie, hors_ligne=False):
         w = musique.whoosh(graine=n) * 0.07
         a = max(0, int((sc["debut"] - 0.2) * SR))
         mix[a:a + len(w)] += w[: len(mix) - a]
+    gains = {"vent": 0.10, "feu": 0.12, "reveil": 0.09, "tension": 0.16}
+    for n, sc in enumerate(scenes):  # sons d'ambiance de chaque scène
+        if sc.get("son"):
+            bruit = musique.son(sc["son"], sc["duree"], graine=n) * gains.get(sc["son"], 0.1)
+            a = int(sc["debut"] * SR)
+            mix[a:a + len(bruit)] += bruit[: max(0, len(mix) - a)]
     mix /= max(1.0, np.abs(mix).max() / 0.98)
     audio = tmp / "audio.wav"
     voix.ecrire_wav(audio, mix)
@@ -244,7 +275,7 @@ def fabriquer(chemin_histoire, sortie, hors_ligne=False):
         stdin=subprocess.PIPE)
 
     nb_images = int(duree_totale * FPS)
-    i_scene, i_bloc = 0, 0
+    i_scene, i_bloc, badges = 0, 0, {}
     for f in range(nb_images):
         t = f / FPS
         while i_scene + 1 < len(scenes) and t >= scenes[i_scene + 1]["debut"]:
@@ -263,6 +294,13 @@ def fabriquer(chemin_histoire, sortie, hors_ligne=False):
             if t > sc["duree"] - 0.4:
                 tw.putalpha(tw.getchannel("A").point(lambda v: int(v * max(0, (sc["duree"] - t) / 0.4))))
             img.paste(tw, ((L - tw.width) // 2, 170), tw)
+        if sc.get("etiquette"):
+            if sc["etiquette"] not in badges:
+                badges[sc["etiquette"]] = badge(sc["etiquette"])
+            b = badges[sc["etiquette"]]
+            k = 0.75 + 0.25 * rebond_sortie((t_local - FONDU * 0.5) / 0.35)
+            bw = b.resize((max(1, int(b.width * k)), max(1, int(b.height * k))))
+            img.paste(bw, ((L - bw.width) // 2, 330 - bw.height // 2), bw)
         while i_bloc + 1 < len(blocs) and t >= blocs[i_bloc + 1]["debut"]:
             i_bloc += 1
         if blocs and blocs[i_bloc]["debut"] <= t < blocs[i_bloc]["fin"]:
