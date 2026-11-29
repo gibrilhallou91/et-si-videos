@@ -1,7 +1,9 @@
 {
   "titre": "Et si les enfants prenaient la place des adultes ?",
-  "voix": "fr-FR-HenriNeural",
-  "vitesse": "-4%",
+  "voix": "fr-FR-RemyMultilingualNeural",
+  "vitesse": "-6%",
+  "hauteur": "-2Hz",
+  "duree_min": 66,
   "scenes": [
     {
       "decor": "chambre",
