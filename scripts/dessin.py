@@ -45,6 +45,8 @@ PERSOS = {
                    coiffure="courte", echelle=1.3),
     "enfant": dict(peau="#f2c79a", haut="#f39c12", bas="#34495e", cheveux="#3d2b1f",
                    coiffure="courte", echelle=1.0),
+    "frere": dict(peau="#f2c79a", haut="#1d6fd1", bas="#2b3a55", cheveux="#5a3418",
+                  coiffure="courte", echelle=0.82),
 }
 
 # tailles de base (enfant), en pixels
@@ -150,6 +152,10 @@ def dessiner_perso(d, cx, pieds, spec, t, anim="idle", expression="normal", tail
         bras_g = -160 + 25 * math.sin(t * 16)
         bras_d = 160 - 25 * math.sin(t * 16 + 1)
         rebond = abs(math.sin(t * 8)) * 14 * s
+    elif anim == "grelotte":  # tremble de froid, bras serrés
+        decal_x = math.sin(t * 45) * 3 * s
+        bras_g, bras_d = 28 + 3 * math.sin(t * 40), -28 - 3 * math.sin(t * 40)
+        rebond = abs(math.sin(t * 30)) * 3 * s
     elif anim == "leve_main":
         bras_d = 172 + 10 * math.sin(t * 7)
         rebond = abs(math.sin(t * 2.4)) * 4 * s
@@ -344,7 +350,8 @@ def decor(nom):
             d.rectangle([x, y, x + rnd.randint(20, 46), y + rnd.randint(14, 30)],
                         fill=rnd.choice(["#ffffff", "#e63946", "#ffd166", "#06d6a0"]))
     else:
-        raise ValueError(f"Décor inconnu : {nom}")
+        from nuit import decor_nuit  # décors de nuit (fichier nuit.py)
+        return decor_nuit(nom)
     return vignette(img), devant
 
 
