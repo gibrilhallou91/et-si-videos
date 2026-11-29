@@ -1,0 +1,72 @@
+name: Fabriquer les vidéos
+
+on:
+  push:
+    paths:
+      - "stories/**"
+  workflow_dispatch:
+    inputs:
+      histoire:
+        description: "Nom du dossier dans stories/ (ex : enfants-adultes)"
+        required: true
+        default: "enfants-adultes"
+
+jobs:
+  video:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Installer ffmpeg
+        run: sudo apt-get update && sudo apt-get install -y ffmpeg
+
+      - name: Installer les outils Python
+        run: pip install -r requirements.txt
+
+      - name: Télécharger la police (Archivo Black, licence libre OFL)
+        run: |
+          mkdir -p assets/fonts
+          if [ ! -f assets/fonts/ArchivoBlack-Regular.ttf ]; then
+            curl -sSL -o assets/fonts/ArchivoBlack-Regular.ttf \
+              https://github.com/google/fonts/raw/main/ofl/archivoblack/ArchivoBlack-Regular.ttf
+          fi
+
+      - name: Choisir les histoires à fabriquer
+        id: choix
+        env:
+          EVENEMENT: ${{ github.event_name }}
+          HISTOIRE: ${{ inputs.histoire }}
+        run: |
+          if [ "$EVENEMENT" = "workflow_dispatch" ]; then
+            liste="$HISTOIRE"
+          elif git rev-parse HEAD~1 >/dev/null 2>&1; then
+            liste=$(git diff --name-only HEAD~1 HEAD -- stories | cut -d/ -f2 | sort -u | tr '\n' ' ')
+          else
+            liste=$(ls stories | tr '\n' ' ')
+          fi
+          echo "Histoires : $liste"
+          echo "liste=$liste" >> "$GITHUB_OUTPUT"
+
+      - name: Fabriquer
+        env:
+          LISTE: ${{ steps.choix.outputs.liste }}
+        run: |
+          for h in $LISTE; do
+            if [ -f "stories/$h/histoire.json" ]; then
+              python scripts/fabriquer.py "stories/$h/histoire.json" --sortie "sortie/$h.mp4"
+            fi
+          done
+
+      - name: Mettre les vidéos en téléchargement
+        uses: actions/upload-artifact@v4
+        with:
+          name: videos
+          path: sortie/*.mp4
+          if-no-files-found: error
