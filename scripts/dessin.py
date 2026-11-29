@@ -3,7 +3,8 @@ import math
 import random
 from pathlib import Path
 
-from PIL import Image, ImageDraw, ImageFont
+import numpy as np
+from PIL import Image, ImageColor, ImageDraw, ImageFont
 
 L, H = 1080, 1920
 SOL = 1600  # ligne où les pieds touchent le sol
@@ -12,6 +13,22 @@ POLICE = str(Path(__file__).resolve().parent.parent / "assets/fonts/ArchivoBlack
 
 def police(taille):
     return ImageFont.truetype(POLICE, taille)
+
+
+def teinte(couleur, f):
+    """f < 1 assombrit, f > 1 éclaircit."""
+    r, g, b = ImageColor.getrgb(couleur)[:3]
+    if f < 1:
+        return (int(r * f), int(g * f), int(b * f))
+    return tuple(int(c + (255 - c) * (f - 1)) for c in (r, g, b))
+
+
+def bloc(d, x0, y0, x1, y1, couleur):
+    """Rectangle façon bloc 3D : côté droit plus sombre, haut plus clair."""
+    d.rectangle([x0, y0, x1, y1], fill=couleur)
+    lw, lh = (x1 - x0), (y1 - y0)
+    d.rectangle([x1 - lw * 0.16, y0, x1, y1], fill=teinte(couleur, 0.80))
+    d.rectangle([x0, y0, x1 - lw * 0.16, y0 + lh * 0.07], fill=teinte(couleur, 1.18))
 
 
 # --------------------------------------------------------------------- personnages
@@ -48,9 +65,17 @@ def _membre(d, pivot, largeur, longueur, angle, couleur, bout_couleur, part_bout
                 (px + dx * l1 - nx * w, py + dy * l1 - ny * w),
                 (px + dx * l0 - nx * w, py + dy * l0 - ny * w)]
 
+    def bande(l0, l1):  # côté ombré du membre
+        return [(px + dx * l0 + nx * w, py + dy * l0 + ny * w),
+                (px + dx * l1 + nx * w, py + dy * l1 + ny * w),
+                (px + dx * l1 + nx * w * 0.45, py + dy * l1 + ny * w * 0.45),
+                (px + dx * l0 + nx * w * 0.45, py + dy * l0 + ny * w * 0.45)]
+
     coupe = longueur * (1 - part_bout)
     d.polygon(quad(0, coupe), fill=couleur)
+    d.polygon(bande(0, coupe), fill=teinte(couleur, 0.80))
     d.polygon(quad(coupe, longueur), fill=bout_couleur)
+    d.polygon(bande(coupe, longueur), fill=teinte(bout_couleur, 0.82))
 
 
 def dessiner_tete(d, cx, haut, s, spec, t, expression="normal", parle=False):
@@ -60,7 +85,7 @@ def dessiner_tete(d, cx, haut, s, spec, t, expression="normal", parle=False):
     coiffure = spec.get("coiffure", "courte")
     if coiffure == "longue":  # cheveux longs derrière la tête
         d.rectangle([x0 - 12 * s, y0 - 8 * s, x0 + tt + 12 * s, y0 + tt * 1.15], fill=spec["cheveux"])
-    d.rectangle([x0, y0, x0 + tt, y0 + tt], fill=spec["peau"])
+    bloc(d, x0, y0, x0 + tt, y0 + tt, spec["peau"])
     d.rectangle([x0 - 6 * s, y0 - 14 * s, x0 + tt + 6 * s, y0 + tt * 0.26], fill=spec["cheveux"])
     d.rectangle([x0 - 6 * s, y0, x0 + 14 * s, y0 + tt * 0.5], fill=spec["cheveux"])
     d.rectangle([x0 + tt * 0.55, y0 + tt * 0.2, x0 + tt * 0.8, y0 + tt * 0.32], fill=spec["cheveux"])
@@ -133,12 +158,17 @@ def dessiner_perso(d, cx, pieds, spec, t, anim="idle", expression="normal", tail
     hanche_y = pieds - membre_h - rebond
     tronc_haut = hanche_y - tronc_h
 
+    # ombre au sol (rétrécit quand le perso saute)
+    k = max(0.45, 1 - rebond / (260 * s))
+    ow, oh = tronc_l * 1.05 * k, 22 * s * k
+    d.ellipse([cx - ow, pieds - oh, cx + ow, pieds + oh], fill=(0, 0, 0, int(70 * k)))
+
     # jambes
     for i, sens in enumerate((-1, 1)):
         _membre(d, (cx + sens * jambe_l / 2, hanche_y), jambe_l, membre_h, jambe_a[i],
                 spec["bas"], "#2a2a2a", 0.14)
     # tronc
-    d.rectangle([cx - tronc_l / 2, tronc_haut, cx + tronc_l / 2, hanche_y + 2], fill=spec["haut"])
+    bloc(d, cx - tronc_l / 2, tronc_haut, cx + tronc_l / 2, hanche_y + 2, spec["haut"])
     if spec.get("capuche"):
         d.rectangle([cx - tronc_l * 0.32, tronc_haut + tronc_h * 0.6, cx + tronc_l * 0.32, hanche_y - 10 * s], fill="#b01f1f")
         for sx in (-0.15, 0.15):
@@ -288,10 +318,8 @@ def decor(nom):
         for y in range(0, SOL):
             k = y / SOL
             d.line([0, y, L, y], fill=(int(110 + 80 * k), int(198 + 40 * k), 255))
+        d.ellipse([760, 240, 1000, 480], fill="#fff1a8")
         d.ellipse([780, 260, 980, 460], fill="#ffe066")
-        for cx, cy in ((200, 420), (560, 300)):
-            for dx, r in ((-60, 55), (0, 75), (70, 55)):
-                d.ellipse([cx + dx - r, cy - r, cx + dx + r, cy + r], fill="#ffffff")
         _immeubles(d, rnd, ["#e76f51", "#2a9d8f", "#e9c46a", "#457b9d", "#8d99ae"])
         d.rectangle([0, SOL - 40, L, H], fill="#3d3d3d")
         for x in range(0, L, 200):
@@ -317,4 +345,21 @@ def decor(nom):
                         fill=rnd.choice(["#ffffff", "#e63946", "#ffd166", "#06d6a0"]))
     else:
         raise ValueError(f"Décor inconnu : {nom}")
-    return img, devant
+    return vignette(img), devant
+
+
+def vignette(img, force=0.28):
+    """Bords légèrement assombris : image plus « cinéma »."""
+    yy, xx = np.mgrid[0:H, 0:L]
+    dist = np.sqrt(((xx - L / 2) / (L / 2)) ** 2 + ((yy - H * 0.55) / (H / 2)) ** 2)
+    masque = 1 - force * np.clip(dist - 0.55, 0, 1) ** 1.5
+    arr = np.asarray(img, dtype=np.float32) * masque[..., None]
+    return Image.fromarray(arr.clip(0, 255).astype(np.uint8))
+
+
+def nuages(d, t):
+    """Nuages qui avancent doucement (décor ville)."""
+    for cx0, cy, v, e in ((200, 420, 14, 1.0), (620, 300, 9, 1.25), (-150, 560, 11, 0.8)):
+        cx = (cx0 + v * t) % (L + 400) - 200
+        for dx, r in ((-60, 55), (0, 75), (70, 55)):
+            d.ellipse([cx + (dx - r) * e, cy - r * e, cx + (dx + r) * e, cy + r * e], fill=(255, 255, 255, 235))
