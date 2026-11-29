@@ -12,8 +12,20 @@ ACCORDS = [
 ]
 DUREE_ACCORD = 4.0
 
+AMBIANCES = {
+    "douce": ACCORDS,
+    # La mineur - Fa - Ré mineur - Mi : plus mystérieux
+    "mystere": [
+        [110.00, 220.00, 261.63, 329.63],
+        [87.31, 174.61, 220.00, 261.63],
+        [73.42, 146.83, 174.61, 220.00],
+        [82.41, 164.81, 207.65, 246.94],
+    ],
+}
 
-def generer(duree):
+
+def generer(duree, ambiance="douce"):
+    accords = AMBIANCES.get(ambiance, ACCORDS)
     n = int(duree * SR) + SR
     sortie = np.zeros(n, dtype=np.float32)
     t_acc = np.arange(int((DUREE_ACCORD + 1.5) * SR)) / SR
@@ -21,7 +33,7 @@ def generer(duree):
 
     debut, i = 0.0, 0
     while debut < duree:
-        notes = ACCORDS[i % len(ACCORDS)]
+        notes = accords[i % len(accords)]
         nappe = np.zeros_like(t_acc)
         for f in notes:  # nappe : deux sinus un peu désaccordés = son chaud
             nappe += np.sin(2 * np.pi * f * t_acc) + 0.6 * np.sin(2 * np.pi * f * 1.004 * t_acc)
@@ -69,3 +81,34 @@ def whoosh(duree=0.45, graine=0):
     bruit = np.convolve(bruit, noyau / noyau.sum(), mode="same")  # bruit plus sourd
     env = np.sin(np.linspace(0, np.pi, n)) ** 2
     return (bruit * env / max(1e-6, np.abs(bruit).max())).astype(np.float32)
+
+
+def son(nom, duree, graine=0):
+    """Sons d'ambiance générés : vent, feu, reveil, tension."""
+    rnd = np.random.default_rng(graine)
+    n = int(duree * SR)
+    t = np.arange(n) / SR
+    if nom == "vent":
+        b = _moyenne_glissante(_moyenne_glissante(rnd.standard_normal(n), 40), 40)
+        s = b * (0.55 + 0.45 * np.sin(2 * np.pi * 0.13 * t + 1) * np.sin(2 * np.pi * 0.05 * t + 2))
+    elif nom == "feu":
+        s = _moyenne_glissante(rnd.standard_normal(n), 30) * 0.4
+        for i in rnd.integers(0, max(1, n - 400), int(duree * 16)):  # crépitements
+            k = np.arange(300)
+            s[i:i + 300] += rnd.uniform(0.3, 1.0) * rnd.choice([-1, 1]) * np.exp(-k / 35) * rnd.standard_normal(300)
+    elif nom == "reveil":
+        carre = np.sign(np.sin(2 * np.pi * 1760 * t))
+        porte = ((t % 0.2) < 0.11) & ((t % 1.0) < 0.8) & (t < 2.6)
+        s = carre * porte * 0.6
+    elif nom == "tension":
+        env = np.linspace(0.3, 1.0, n)
+        s = (np.sin(2 * np.pi * 55 * t) + np.sin(2 * np.pi * 55.6 * t) + 0.5 * np.sin(2 * np.pi * 82.4 * t)
+             + 0.12 * np.sin(2 * np.pi * 880 * t) * np.sin(2 * np.pi * 0.5 * t)) * env
+    else:
+        return np.zeros(n, dtype=np.float32)
+    s = s / max(1e-6, np.abs(s).max())
+    f = min(n // 2, int(0.5 * SR))
+    if f > 0:
+        s[:f] *= np.linspace(0, 1, f)
+        s[-f:] *= np.linspace(1, 0, f)
+    return s.astype(np.float32)
