@@ -1,0 +1,89 @@
+{
+  "titre": "Et si le soleil ne se levait plus jamais ?",
+  "voix": "fr-FR-RemyMultilingualNeural",
+  "vitesse": "+0%",
+  "hauteur": "-2Hz",
+  "duree_min": 66,
+  "ambiance": "mystere",
+  "scenes": [
+    {
+      "decor": "chambre_nuit",
+      "texte": "Et si demain matin, le soleil ne se levait plus jamais ?",
+      "personnages": [
+        {"type": "heros", "x": 0.33, "anim": "parle", "taille": 1.15}
+      ]
+    },
+    {
+      "decor": "chambre_nuit",
+      "texte": "Ton réveil sonne. Il est midi… et dehors, il fait encore nuit noire.",
+      "son": "reveil",
+      "personnages": [
+        {"type": "heros", "x": 0.33, "anim": "panique", "expression": "surpris"}
+      ]
+    },
+    {
+      "decor": "ville_nuit",
+      "etiquette": "JOUR 1",
+      "texte": "Dans la rue, tout le monde fixe le ciel. Les scientifiques n'ont aucune explication. Le soleil a juste… disparu.",
+      "personnages": [
+        {"type": "papa", "x": 0.2, "anim": "idle", "expression": "surpris"},
+        {"type": "maman", "x": 0.78, "anim": "idle", "expression": "surpris"},
+        {"type": "heros", "x": 0.5, "anim": "idle", "expression": "surpris"}
+      ]
+    },
+    {
+      "decor": "ville_nuit",
+      "texte": "Au début, c'est presque magique. Les étoiles brillent en plein après-midi, et toute la ville s'éclaire à la lampe torche.",
+      "personnages": [
+        {"type": "frere", "x0": -0.15, "x1": 0.3, "anim": "marche", "lampe": true},
+        {"type": "heros", "x0": 0.05, "x1": 0.58, "anim": "marche", "lampe": true}
+      ]
+    },
+    {
+      "decor": "neige",
+      "etiquette": "JOUR 7",
+      "son": "vent",
+      "texte": "Mais au bout d'une semaine, le froid arrive. Moins trente degrés. Les rivières gèlent, et la neige ne s'arrête plus de tomber.",
+      "personnages": [
+        {"type": "heros", "x": 0.38, "anim": "grelotte"},
+        {"type": "frere", "x": 0.64, "anim": "grelotte"}
+      ]
+    },
+    {
+      "decor": "abri",
+      "etiquette": "JOUR 30",
+      "son": "feu",
+      "texte": "Tout le monde vit sous terre, serré autour de grands feux. On ne parle plus que d'une chose : est-ce qu'il reviendra un jour ?",
+      "personnages": [
+        {"type": "adulte", "x": 0.17, "anim": "idle"},
+        {"type": "maman", "x": 0.82, "anim": "parle"},
+        {"type": "heros", "x": 0.27, "anim": "grelotte"},
+        {"type": "frere", "x": 0.69, "anim": "idle"}
+      ]
+    },
+    {
+      "decor": "toit",
+      "son": "vent",
+      "texte": "Un soir, ton petit frère t'emmène sur le toit avec son télescope. Il tremble. Il a vu quelque chose.",
+      "objets": [
+        {"type": "telescope", "x": 0.62}
+      ],
+      "personnages": [
+        {"type": "frere", "x": 0.75, "anim": "grelotte", "expression": "surpris"},
+        {"type": "heros", "x": 0.3, "anim": "idle"}
+      ]
+    },
+    {
+      "decor": "espace",
+      "son": "tension",
+      "texte": "Le soleil est toujours là. Mais devant lui, il y a une sphère gigantesque… construite par quelqu'un. Et soudain, une lumière rouge s'allume. Comme un œil… qui regarde la Terre."
+    },
+    {
+      "decor": "chambre_nuit",
+      "texte": "Et toi, tu ferais quoi si le soleil ne revenait jamais ?",
+      "personnages": [
+        {"type": "heros", "x": 0.33, "anim": "parle", "taille": 1.3}
+      ]
+    }
+  ]
+}
