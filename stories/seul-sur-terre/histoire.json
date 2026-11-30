@@ -1,0 +1,73 @@
+{
+  "titre": "Et si tu te réveillais seul sur Terre ? (Partie 1)",
+  "voix": "fr-FR-RemyMultilingualNeural",
+  "vitesse": "+4%",
+  "hauteur": "-2Hz",
+  "duree_min": 0,
+  "ambiance": "mystere",
+  "scenes": [
+    {
+      "decor": "chambre",
+      "etiquette": "7H32",
+      "texte": "Imagine : tu te réveilles… et il n'y a plus personne sur Terre.",
+      "personnages": [
+        {"type": "heros", "x": 0.36, "anim": "idle", "expression": "surpris", "taille": 1.1}
+      ]
+    },
+    {
+      "decor": "cuisine",
+      "texte": "Le café de ta mère est encore chaud… mais la maison est vide.",
+      "personnages": [
+        {"type": "heros", "x": 0.42, "anim": "idle", "expression": "surpris"}
+      ]
+    },
+    {
+      "decor": "rue_vide",
+      "texte": "Dehors, les voitures sont abandonnées. Portières ouvertes. Pas un bruit.",
+      "son": "vent",
+      "personnages": [
+        {"type": "heros", "x0": 0.12, "x1": 0.5, "anim": "marche"}
+      ]
+    },
+    {
+      "decor": "place_vide",
+      "texte": "Tu cries. Personne ne répond.",
+      "personnages": [
+        {"type": "heros", "x": 0.4, "anim": "panique", "expression": "surpris"}
+      ]
+    },
+    {
+      "decor": "cabine",
+      "texte": "Puis, au bout de la rue… un téléphone se met à sonner.",
+      "son": "telephone",
+      "personnages": [
+        {"type": "heros", "x0": 0.05, "x1": 0.38, "anim": "marche", "taille": 0.85}
+      ]
+    },
+    {
+      "decor": "cabine_dedans",
+      "texte": "Tu décroches. Une voix murmure :",
+      "son": "souffle",
+      "sans_musique": true,
+      "y_sous_titres": 1500,
+      "personnages": [
+        {"type": "heros", "x": 0.4, "anim": "idle", "taille": 1.7}
+      ]
+    },
+    {
+      "decor": "cabine_dedans",
+      "texte": "Ne te retourne pas.",
+      "voix": "fr-FR-HenriNeural",
+      "vitesse": "-15%",
+      "hauteur": "-20Hz",
+      "son": "impact",
+      "ombre": true,
+      "y_sous_titres": 1500,
+      "carte_fin": 1.7,
+      "rallonge": 0.6,
+      "personnages": [
+        {"type": "heros", "x": 0.4, "anim": "idle", "expression": "surpris", "taille": 1.7}
+      ]
+    }
+  ]
+}
