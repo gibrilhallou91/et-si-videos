@@ -13,14 +13,13 @@ import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
 
 L, H = 1080, 1920
-SUR = 1.5                 # suréchantillonnage (bords plus lisses)
+SUR = 2.0                 # suréchantillonnage (bords plus lisses)
 FOCALE = 860.0
 CY_REL = 0.44             # hauteur du centre de l'image (0 = haut)
 PROCHE = 0.35
 LOIN = 85.0
-VITESSE = 8.0             # vitesse de course (unités / s)
+VITESSE = 9.5             # vitesse de course (unités / s)
 Y_LAVE = -7.0
-TUILE = 2.0
 
 BROUILLARD = np.array([34.0, 16.0, 38.0])
 LUMIERE = np.array([-0.35, 0.85, -0.4])
@@ -80,6 +79,17 @@ class Gameplay:
         couleur = Image.new("RGB", (self.l, hb), tuple(int(v) for v in BROUILLARD + np.array([14, 4, 2])))
         couleur.putalpha(Image.fromarray(a))
         self.bande = couleur
+        # rayons de la caméra pour la lave (calculée en basse définition puis agrandie)
+        self.lw, self.lh = L // 2, H // 2
+        u, v = np.meshgrid(np.arange(self.lw) + 0.5, np.arange(self.lh) + 0.5)
+        f2 = FOCALE * self.lw / L
+        self.ray_x = ((u - self.lw / 2) / f2).astype(np.float32)
+        self.ray_y = (-(v - self.lh * CY_REL) / f2).astype(np.float32)
+        # braises qui montent de la lave
+        rnd = np.random.default_rng(graine + 2)
+        nb = int((VITESSE * duree + LOIN + 40) / 80 * 70)
+        self.braises = np.stack([rnd.uniform(-16, 16, nb), rnd.uniform(-10, VITESSE * duree + LOIN + 30, nb),
+                                 rnd.uniform(0, 9, nb), rnd.uniform(0.7, 1.7, nb), rnd.uniform(0, 6.28, nb)], 1)
         rnd = np.random.default_rng(graine + 1)
         self.grain = [Image.fromarray((rnd.normal(0, 7, (H // 2, L // 2)) + 128).clip(0, 255).astype(np.uint8))
                       .resize((L, H), Image.NEAREST) for _ in range(4)]
@@ -229,7 +239,7 @@ class Gameplay:
         c = c * (1 - k) + BROUILLARD * k
         return tuple(int(v) for v in np.clip(c, 0, 255))
 
-    def _boites(self, d, boites, cam, contour=True):
+    def _boites(self, d, boites, cam, contour=True, biseau=False):
         """boites : liste de (sommets 8×3, couleur de base, couleurs par face ou None)."""
         pos = cam[0]
         polys = []
@@ -255,47 +265,59 @@ class Gameplay:
                     continue
                 coul_base = speciales[k] if speciales and speciales[k] is not None else base
                 coul = self._teinte(coul_base, n, fc[1], max(PROCHE, poly[:, 2].mean()))
-                polys.append((poly[:, 2].mean(), ecran, coul))
-        for _, ecran, coul in sorted(polys, key=lambda p: -p[0]):
+                polys.append((poly[:, 2].mean(), ecran, coul, biseau and k == 3))
+        for _, ecran, coul, bord in sorted(polys, key=lambda p: -p[0]):
             pts = [tuple(v) for v in ecran]
             fonce = tuple(int(c * 0.55) for c in coul)
+            if bord:  # biseau clair sur le dessus des plateformes
+                clair = tuple(min(255, int(c * 1.18 + 18)) for c in coul)
+                d.polygon(pts, fill=clair, outline=fonce, width=int(2 * SUR))
+                centre = ecran.mean(0)
+                d.polygon([tuple(centre + (v - centre) * 0.84) for v in ecran], fill=coul)
+                continue
             d.polygon(pts, fill=coul, outline=fonce if contour else None, width=int(2 * SUR) if contour else 0)
 
-    def _lave(self, d, cam, t):
+    def _lave(self, img, cam, t):
+        """Lave continue et animée : chaque pixel est projeté sur le plan de lave."""
+        pos, dr, ht, av = cam
+        dx = self.ray_x[..., None] * dr + self.ray_y[..., None] * ht + av
+        dy = dx[..., 1]
+        touche = dy < -1e-3
+        k = np.where(touche, (Y_LAVE - pos[1]) / np.where(touche, dy, -1.0), 0.0)
+        x = pos[0] + k * dx[..., 0]
+        z = pos[2] + k * dx[..., 2]
+        w1 = np.sin(0.23 * z + 0.8 * np.sin(0.17 * x + 0.5 * t) + 0.35 * t)
+        w2 = np.sin(0.21 * x + 0.9 * np.sin(0.19 * z - 0.4 * t) - 0.3 * t)
+        veines = np.exp(-((w1 + w2) * 2.6) ** 2) * np.clip(1.15 - k / 55, 0.25, 1.0)
+        croute = np.sin(0.62 * x + np.sin(0.5 * z + t)) * np.sin(0.55 * z - 0.3 * t)
+        base = 0.5 + 0.5 * np.sin(0.07 * x - 0.05 * z + 0.25 * t) * np.sin(0.05 * x + 0.08 * z - 0.2 * t)
+        sombre, orange, jaune = np.array([105, 12, 6.0]), np.array([235, 78, 16.0]), np.array([255, 214, 96.0])
+        c = sombre + (orange - sombre) * (0.12 + 0.62 * base * (0.8 + 0.2 * croute))[..., None]
+        c = c * (1 - veines[..., None]) + jaune * veines[..., None]
+        f = (np.clip((k - 10) / (LOIN - 10), 0, 1) ** 1.1)[..., None]
+        c = c * (1 - f) + (BROUILLARD + np.array([40, 6, 0])) * f
+        lave = Image.fromarray(c.clip(0, 255).astype(np.uint8)).resize((self.l, self.h), Image.BILINEAR)
+        masque = Image.fromarray((touche * 255).astype(np.uint8)).resize((self.l, self.h), Image.BILINEAR)
+        img.paste(lave, (0, 0), masque)
+
+    def _braises(self, d, cam, t):
         pos = cam[0]
-        z0 = math.floor(pos[2] / TUILE) * TUILE
-        xs = np.arange(math.floor((pos[0] - 40) / TUILE) * TUILE, pos[0] + 40, TUILE)
-        zs = np.arange(z0, pos[2] + LOIN, TUILE)
-        gx, gz = np.meshgrid(xs, zs)
-        coins = np.stack([
-            np.stack([gx, np.full_like(gx, Y_LAVE), gz], -1),
-            np.stack([gx + TUILE, np.full_like(gx, Y_LAVE), gz], -1),
-            np.stack([gx + TUILE, np.full_like(gx, Y_LAVE), gz + TUILE], -1),
-            np.stack([gx, np.full_like(gx, Y_LAVE), gz + TUILE], -1),
-        ], 2).reshape(-1, 4, 3)
-        cx, cz = gx.ravel() + TUILE / 2, gz.ravel() + TUILE / 2
-        v = (0.5 + 0.25 * np.sin(0.45 * cx + 1.3 * t) * np.sin(0.37 * cz - 0.9 * t)
-             + 0.25 * np.sin(0.21 * (cx + cz) + 2.1 * t + np.sin(cx * 3.1) * 2))
-        sombre, clair, jaune = np.array([120, 18, 8]), np.array([255, 84, 18]), np.array([255, 196, 60])
-        pc = self._projeter(coins, cam)
-        ordre = np.argsort(-pc[:, :, 2].mean(1))
-        for i in ordre:
-            poly = pc[i]
-            if poly[:, 2].max() < PROCHE:
+        b = self.braises
+        b = b[(b[:, 1] > pos[2] + 1) & (b[:, 1] < pos[2] + 60)]
+        if not len(b):
+            return
+        h = (b[:, 2] + t * b[:, 3]) % 9.0
+        pts = np.stack([b[:, 0] + 0.4 * np.sin(t * 1.3 + b[:, 4]), Y_LAVE + h, b[:, 1]], 1)
+        pc = self._projeter(pts, cam)
+        ok = pc[:, 2] > PROCHE
+        ecran = self._ecran(pc[ok])
+        for (sx, sy), prof, hh in zip(ecran, pc[ok, 2], h[ok]):
+            r = max(1.2, 0.09 * self.f / prof)
+            a = int(230 * (1 - hh / 9) * min(1, (60 - prof) / 20))
+            if a <= 8:
                 continue
-            if poly[:, 2].min() < PROCHE:
-                poly = self._couper(poly)
-                if poly is None:
-                    continue
-            ecran = self._ecran(poly)
-            if ecran[:, 1].max() < 0 or ecran[:, 0].max() < 0 or ecran[:, 0].min() > self.l:
-                continue
-            k = float(v[i])
-            c = sombre * (1 - k) + clair * k if k < 0.75 else clair * (1 - (k - 0.75) * 2) + jaune * ((k - 0.75) * 2)
-            prof = poly[:, 2].mean()
-            f = min(1.0, max(0.0, (prof - 10) / (LOIN - 10))) ** 1.1
-            c = c * (1 - f) + (BROUILLARD + np.array([40, 6, 0])) * f
-            d.polygon([tuple(p) for p in ecran], fill=tuple(int(x) for x in np.clip(c, 0, 255)))
+            d.ellipse([sx - r * 2.2, sy - r * 2.2, sx + r * 2.2, sy + r * 2.2], fill=(255, 120, 40, a // 5))
+            d.ellipse([sx - r, sy - r, sx + r, sy + r], fill=(255, 200, 110, a))
 
     def _joueur(self, t):
         z = t * VITESSE
@@ -306,12 +328,10 @@ class Gameplay:
         bob = 0.0 if en_air else 0.09 * abs(math.sin(phase))
         pied = np.array([x, y + bob, z])
         skin, sweat, jean, chev = hexa("#f1c27d"), hexa("#2bb3a3"), hexa("#2b3550"), hexa("#3b2416")
-        if en_air:
-            a_g, a_d = 0.9, -0.5
-            b_g, b_d = -2.3, -2.0
-        else:
-            a_g, a_d = 0.75 * math.sin(phase), -0.75 * math.sin(phase)
-            b_g, b_d = -0.8 * math.sin(phase), 0.8 * math.sin(phase)
+        w = doux(min(ts / 0.18, 1.0)) * doux(min((1 - ts) / 0.18, 1.0)) if en_air else 0.0
+        course = (0.75 * math.sin(phase), -0.75 * math.sin(phase), -0.8 * math.sin(phase), 0.8 * math.sin(phase))
+        air = (0.9, -0.5, -2.3, -2.0)
+        a_g, a_d, b_g, b_d = (c * (1 - w) + s * w for c, s in zip(course, air))
         parts = []
 
         def membre(dx, y0, y1, ep, angle, couleur, pivot_y):
@@ -361,13 +381,13 @@ class Gameplay:
     def image(self, t, sombre=0.0):
         cam = self._camera(t)
         img = self.ciel.copy()
-        d = ImageDraw.Draw(img, "RGBA")
-        self._lave(d, cam, t)
+        self._lave(img, cam, t)
         _, dr, ht, av = cam
         y_hor = self.cy - self.f * ht[2] / max(1e-3, av[2])
         bande = self.bande
         img.paste(bande, (0, int(y_hor - bande.height / 2)), bande)
         d = ImageDraw.Draw(img, "RGBA")
+        self._braises(d, cam, t)
         pos = cam[0]
         visibles = [p for p in self.plats if p["z1"] > pos[2] - 2 and p["z0"] < pos[2] + LOIN]
         boites = []
@@ -376,7 +396,7 @@ class Gameplay:
             v = boite(p["x"] - hl, p["x"] + hl, p["y"] - 1.0, p["y"], p["z0"], p["z1"])
             dessus = hexa("#f2f2f2") if p.get("damier") else None
             boites.append((v, p["coul"], [None, None, None, dessus, None, None]))
-        self._boites(d, boites, cam)
+        self._boites(d, boites, cam, biseau=True)
         # ombre douce du joueur sur sa plateforme
         joueur, pied = self._joueur(t)
         i = self._segment(pied[2])

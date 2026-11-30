@@ -10,6 +10,8 @@ Options de scène en plus de "texte", "voix", "vitesse", "hauteur" :
 """
 import json
 import math
+import multiprocessing as mp
+import time
 import subprocess
 import sys
 import tempfile
@@ -25,12 +27,12 @@ import gameplay  # noqa: E402
 import musique  # noqa: E402
 import voix  # noqa: E402
 
-FPS = 30
+FPS = 60
 SR = voix.SR
 L, H = gameplay.L, gameplay.H
-PAUSE = 0.32
-FIN = 1.8
-Y_SOUS_TITRES = 760
+PAUSE = 0.12
+FIN = 1.2
+Y_SOUS_TITRES = 1330
 
 
 # --------------------------------------------------------------------- sons
@@ -153,6 +155,37 @@ def secouer(img, t_local, duree=0.5):
     return img.resize((L, H), Image.BICUBIC, box=(x0, y0, x0 + cw, y0 + ch))
 
 
+# --------------------------------------------------------------------- une image
+_ETAT = {}
+
+
+def _image(f):
+    e = _ETAT
+    t = f / FPS
+    i_scene, sombre = e["sombres"][f]
+    sc = e["scenes"][i_scene]
+    t_local = t - sc["debut"]
+    img = e["jeu"].image(t, sombre=sombre)
+    if sc.get("choc"):
+        img = secouer(img, t_local)
+        img = flash_rouge(img, 0.55 * max(0.0, 1 - t_local / 0.35))
+    fin_titre = e["accroche"]
+    if t < fin_titre:  # titre en haut pendant l'accroche
+        titre = e["titre"]
+        a = fabriquer.rebond_sortie(t / 0.45)
+        k = 0.85 + 0.15 * a
+        tw = titre.resize((max(1, int(titre.width * k)), max(1, int(titre.height * k))))
+        if t > fin_titre - 0.35:
+            tw.putalpha(tw.getchannel("A").point(lambda v: int(v * max(0, (fin_titre - t) / 0.35))))
+        img.paste(tw, ((L - tw.width) // 2, 230), tw)
+    for bloc in e["blocs"]:
+        if bloc["debut"] <= t < bloc["fin"]:
+            st = fabriquer.image_sous_titre(bloc, t)
+            img.paste(st, ((L - st.width) // 2, Y_SOUS_TITRES - st.height // 2), st)
+            break
+    return img.tobytes()
+
+
 # --------------------------------------------------------------------- principal
 def fabriquer_video(chemin_histoire, sortie, hors_ligne=False):
     histoire = json.loads(Path(chemin_histoire).read_text(encoding="utf-8"))
@@ -165,8 +198,16 @@ def fabriquer_video(chemin_histoire, sortie, hors_ligne=False):
     print("1/4 Voix off…")
     pistes = []
     for n, sc in enumerate(sc_json):
-        signal, mots = voix.scene_audio(sc["texte"], sc.get("voix", voix_nom), sc.get("vitesse", vitesse),
-                                        sc.get("hauteur", hauteur), tmp, n, hors_ligne)
+        for essai in range(4):  # le service de voix coupe parfois : on réessaie
+            try:
+                signal, mots = voix.scene_audio(sc["texte"], sc.get("voix", voix_nom), sc.get("vitesse", vitesse),
+                                                sc.get("hauteur", hauteur), tmp, n, hors_ligne)
+                break
+            except Exception as e:  # noqa: BLE001
+                if essai == 3:
+                    raise
+                print(f"   voix scène {n} : nouvel essai ({e.__class__.__name__})", flush=True)
+                time.sleep(5 * (essai + 1))
         pistes.append((signal, mots))
 
     debut_voix = 0.25
@@ -235,38 +276,22 @@ def fabriquer_video(chemin_histoire, sortie, hors_ligne=False):
         stdin=subprocess.PIPE)
 
     nb_images = int(duree_totale * FPS)
-    i_scene, i_bloc, sombre = 0, 0, 0.0
+    # assombrissement lissé, calculé à l'avance pour pouvoir dessiner les images en parallèle
+    sombres, sombre, i_scene = [], 0.0, 0
     for f in range(nb_images):
         t = f / FPS
         while i_scene + 1 < len(scenes) and t >= scenes[i_scene + 1]["debut"]:
             i_scene += 1
-        sc = scenes[i_scene]
-        t_local = t - sc["debut"]
-        cible = sc.get("sombre", 0.0)
-        sombre += (cible - sombre) * 0.06  # transition douce
-        fondu_fin = max(0.0, (t - (duree_totale - 1.0)) / 1.0)  # fondu au noir final
-        img = jeu.image(t, sombre=max(sombre, fondu_fin * 0.9))
-        if sc.get("choc"):
-            img = secouer(img, t_local)
-            img = flash_rouge(img, 0.55 * max(0.0, 1 - t_local / 0.35))
-
-        if t < 3.2:  # titre en haut au début
-            a = fabriquer.rebond_sortie(t / 0.5)
-            k = 0.85 + 0.15 * a
-            tw = titre.resize((max(1, int(titre.width * k)), max(1, int(titre.height * k))))
-            if t > 2.8:
-                tw.putalpha(tw.getchannel("A").point(lambda v: int(v * max(0, (3.2 - t) / 0.4))))
-            img.paste(tw, ((L - tw.width) // 2, 230), tw)
-
-        while i_bloc + 1 < len(blocs) and t >= blocs[i_bloc + 1]["debut"]:
-            i_bloc += 1
-        if blocs and blocs[i_bloc]["debut"] <= t < blocs[i_bloc]["fin"]:
-            st = fabriquer.image_sous_titre(blocs[i_bloc], t)
-            img.paste(st, ((L - st.width) // 2, Y_SOUS_TITRES - st.height // 2), st)
-
-        ff.stdin.write(img.tobytes())
-        if f % (FPS * 10) == 0:
-            print(f"   {t:5.1f} s / {duree_totale:.1f} s", flush=True)
+        sombre += (scenes[i_scene].get("sombre", 0.0) - sombre) * 0.03
+        fondu_fin = max(0.0, (t - (duree_totale - 0.8)) / 0.8)
+        sombres.append((i_scene, max(sombre, fondu_fin * 0.9)))
+    _ETAT.update(jeu=jeu, scenes=scenes, blocs=blocs, titre=titre, sombres=sombres,
+                 accroche=histoire.get("duree_titre", 3.0))
+    with mp.get_context("fork").Pool(max(1, mp.cpu_count())) as pool:
+        for f, octets in enumerate(pool.imap(_image, range(nb_images), chunksize=6)):
+            ff.stdin.write(octets)
+            if f % (FPS * 10) == 0:
+                print(f"   {f / FPS:5.1f} s / {duree_totale:.1f} s", flush=True)
     ff.stdin.close()
     ff.wait()
     if ff.returncode != 0:
