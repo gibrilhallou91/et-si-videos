@@ -220,7 +220,8 @@ def decor_nuit(nom):
         d.ellipse([250, 1600, 460, 1760], fill="#2f8f5a")
         d.ellipse([-260, 1450, 520, 2230], outline="#7fc3ff", width=8)
     else:
-        raise ValueError(f"Décor inconnu : {nom}")
+        from seul import decor_seul  # décors de « seul sur Terre » (seul.py)
+        return decor_seul(nom)
     return dessin.vignette(img, 0.38), devant
 
 
