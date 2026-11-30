@@ -209,6 +209,9 @@ def dessiner_scene(scene, n, cache, t_local, duree):
 # --------------------------------------------------------------------- principal
 def fabriquer(chemin_histoire, sortie, hors_ligne=False):
     histoire = json.loads(Path(chemin_histoire).read_text(encoding="utf-8"))
+    if histoire.get("format") == "gameplay":  # histoires d'horreur sur fond de parcours
+        import horreur
+        return horreur.fabriquer_video(chemin_histoire, sortie, hors_ligne)
     tmp = Path(tempfile.mkdtemp(prefix="etsi_"))
     voix_nom = histoire.get("voix", "fr-FR-RemyMultilingualNeural")
     vitesse = histoire.get("vitesse", "+0%")
