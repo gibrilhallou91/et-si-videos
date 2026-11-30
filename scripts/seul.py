@@ -10,9 +10,10 @@ import dessin
 from dessin import H, L, SOL, bloc, teinte
 from nuit import coller_halo
 
-DECORS = {"cuisine", "rue_vide", "place_vide", "cabine", "cabine_dedans"}
-SONS = {"telephone", "impact", "souffle"}
-GAINS = {"telephone": 0.20, "impact": 0.45, "souffle": 0.14}
+DECORS = {"cuisine", "rue_vide", "place_vide", "cabine", "cabine_dedans", "sms"}
+SONS = {"telephone", "impact", "souffle", "vibreur"}
+GAINS = {"telephone": 0.20, "impact": 0.45, "souffle": 0.14, "vibreur": 0.22}
+VIBRE = (0.5, 1.9)  # arrivée des SMS (s après le début de la scène)
 SR = 44100
 
 SONNERIE_DEBUT = 2.1          # la cabine se met à sonner (s après le début de la scène)
@@ -29,6 +30,27 @@ def sonne(t):
         return False
     u = (t - SONNERIE_DEBUT) % 2.2
     return u < 0.45 or 0.6 < u < 1.05
+
+
+def _t0(scene):
+    """Début de l'apparition de la silhouette (réglable avec "ombre_debut")."""
+    return scene.get("ombre_debut", OMBRE_T0)
+
+
+def _t1(scene):
+    return _t0(scene) + (OMBRE_T1 - OMBRE_T0)
+
+
+def _couper(texte, f, largeur):
+    lignes, ligne = [], ""
+    for m in texte.split():
+        essai = (ligne + " " + m).strip()
+        if ligne and f.getlength(essai) > largeur:
+            lignes.append(ligne)
+            ligne = m
+        else:
+            ligne = essai
+    return lignes + [ligne]
 
 
 def _doux(x):
@@ -258,6 +280,22 @@ def decor_seul(nom):
         dd.rectangle([0, 1225, L, 1250], fill="#c92a30")
         dd.rectangle([170, 1310, L - 170, 1760], fill="#8d1116")
         dd.rectangle([200, 1340, L - 200, 1730], fill="#9e141a")
+    elif nom == "sms":  # gros plan sur le téléphone du héros, dans le noir
+        _degrade(d, (16, 12, 36), (44, 26, 62), 0, H)
+        for _ in range(30):  # lumières floues de la chambre
+            x, y, r = rnd.uniform(0, L), rnd.uniform(0, H), rnd.uniform(20, 70)
+            d.ellipse([x - r, y - r, x + r, y + r], fill=(60, 44, 90))
+        d.rounded_rectangle([170, 200, 910, 1720], radius=90, fill="#050507")
+        d.rounded_rectangle([196, 226, 884, 1694], radius=70, fill="#111218")
+        d.rounded_rectangle([470, 246, 610, 282], radius=18, fill="#050507")  # encoche
+        d.text((250, 246), "4:12", font=dessin.police(30), fill="#e8e8f0")
+        d.rectangle([196, 300, 884, 470], fill="#1c1d26")  # en-tête de la conversation
+        dessin.dessiner_tete(d, 300, 330, 0.72, dessin.PERSOS["heros"], 1.0)
+        d.text((390, 330), "MOI", font=dessin.police(54), fill="#ffffff")
+        d.text((390, 405), "TON PROPRE NUMÉRO", font=dessin.police(28), fill="#8a8fa3")
+        d.line([196, 470, 884, 470], fill="#2c2e3a", width=3)
+        d.rounded_rectangle([230, 1580, 850, 1650], radius=35, fill="#22232d")  # barre de saisie
+        d.text((272, 1597), "Message…", font=dessin.police(30), fill="#5d6070")
     else:
         raise ValueError(f"Décor inconnu : {nom}")
     return dessin.vignette(img, 0.34), devant
@@ -283,7 +321,7 @@ def arriere(img, d, scene, t, prog):
         d.ellipse([bx - 45, by - 55, bx + 45, by + 70], fill="#d62828")
         d.ellipse([bx - 25, by - 35, bx - 8, by - 5], fill="#ff8a8a")
     elif decor == "cabine_dedans" and scene.get("ombre"):
-        o = _doux((t - OMBRE_T0) / (OMBRE_T1 - OMBRE_T0))
+        o = _doux((t - _t0(scene)) / (OMBRE_T1 - OMBRE_T0))
         if o > 0:  # grande silhouette derrière le héros
             sil = Image.new("RGBA", (L, H), (0, 0, 0, 0))
             sd = ImageDraw.Draw(sil)
@@ -328,6 +366,30 @@ def avant(img, scene, t, prog, duree):
                 a = int(170 * (1 - age / 1.6))
                 cy = hy + 120 * s
                 d.arc([hx - r, cy - r * 0.62, hx + r, cy + r * 0.62], 200, 340, fill=(255, 255, 255, a), width=10)
+    elif decor == "sms":  # les messages arrivent un par un
+        f = dessin.police(46)
+        y = 520
+        coller_halo(img, L / 2, 900, 700, (120, 130, 200), 0.18)
+        for i, m in enumerate(scene.get("sms", [])):
+            arrivee = m.get("t", VIBRE[min(i, len(VIBRE) - 1)])
+            age = t - arrivee
+            if age < -0.8:
+                break
+            if age < 0:  # « en train d'écrire… »
+                d.rounded_rectangle([230, y, 380, y + 80], radius=40, fill="#2a2c38")
+                for k in range(3):
+                    a = 0.5 + 0.5 * math.sin(t * 9 - k * 0.9)
+                    d.ellipse([262 + k * 36, y + 28, 286 + k * 36, y + 52], fill=(200, 200, 215, int(110 + 145 * a)))
+                break
+            lignes = _couper(m["texte"], f, 540)
+            h = 34 + 62 * len(lignes)
+            w = max(f.getlength(x) for x in lignes) + 64
+            dy = (1 - _doux(age / 0.2)) * 30
+            coul = "#c62828" if m.get("rouge") else "#2f3140"
+            d.rounded_rectangle([230, y + dy, 230 + w, y + h + dy], radius=36, fill=coul)
+            for j, x in enumerate(lignes):
+                d.text((262, y + 16 + j * 62 + dy), x, font=f, fill="#ffffff")
+            y += h + 30
     elif decor in CREPUSCULE:
         img.paste(Image.blend(img, NUIT_VIOLETTE, CREPUSCULE[decor]))
         d = ImageDraw.Draw(img, "RGBA")
@@ -349,7 +411,7 @@ def avant(img, scene, t, prog, duree):
                 f = dessin.police(70)
                 d.text((560 + math.sin(t * 40) * 6, 880), "DRING !", font=f, fill="#ffe14d", stroke_width=8, stroke_fill="#000000")
         else:  # dans la cabine : le néon du plafond, le combiné à l'oreille
-            gres = scene.get("ombre") and t > OMBRE_T1 - 0.05
+            gres = scene.get("ombre") and t > _t1(scene) - 0.05
             clig = 1.0
             if gres:  # le néon grésille quand la silhouette apparaît
                 clig = 0.25 if (t * 13) % 1 < 0.35 else 1.0
@@ -371,7 +433,7 @@ def avant(img, scene, t, prog, duree):
                 for j in range(4):
                     d.rectangle([892 + i * 22, 1080 + j * 26, 906 + i * 22, 1096 + j * 26], fill="#c9ccd2")
             if scene.get("ombre"):
-                o = _doux((t - OMBRE_T1 + 0.05) / 0.25)
+                o = _doux((t - _t1(scene) + 0.05) / 0.25)
                 if o > 0:  # les yeux de la silhouette
                     for ex in (735, 805):
                         coller_halo(img, ex, 535, 70, (255, 255, 255), 0.7 * o)
@@ -381,9 +443,13 @@ def avant(img, scene, t, prog, duree):
 
 def tremblement(scene, t):
     """Petite secousse de caméra au moment de l'apparition."""
-    if scene.get("ombre") and OMBRE_T1 - 0.05 < t < OMBRE_T1 + 0.5:
-        k = 1 - (t - OMBRE_T1 + 0.05) / 0.55
+    if scene.get("ombre") and _t1(scene) - 0.05 < t < _t1(scene) + 0.5:
+        k = 1 - (t - _t1(scene) + 0.05) / 0.55
         return math.sin(t * 70) * 14 * k, math.cos(t * 53) * 10 * k, 0.04 * k
+    if scene["decor"] == "sms":  # le téléphone vibre à chaque SMS
+        for v in VIBRE:
+            if 0 <= t - v < 0.3:
+                return math.sin(t * 90) * 9, 0.0, 0.0
     return 0.0, 0.0, 0.0
 
 
@@ -401,8 +467,9 @@ def finale(img, scene, t, duree):
     k = 1 + 0.25 * (1 - _doux(u / 0.35))
     f1, f2, f3 = dessin.police(int(150 * k)), dessin.police(int(76 * k)), dessin.police(44)
     if u > 0.1:
-        w = d.textlength("PARTIE 2", font=f1)
-        d.text((L / 2 - w / 2, 720), "PARTIE 2", font=f1, fill="#ffe14d", stroke_width=12, stroke_fill="#000000")
+        titre = scene.get("carte_titre", "PARTIE 2")
+        w = d.textlength(titre, font=f1)
+        d.text((L / 2 - w / 2, 720), titre, font=f1, fill="#ffe14d", stroke_width=12, stroke_fill="#000000")
     if u > 0.35:
         w = d.textlength("ABONNE-TOI", font=f2)
         bw = w + 110
@@ -410,7 +477,7 @@ def finale(img, scene, t, duree):
         d.rounded_rectangle([L / 2 - bw / 2, y, L / 2 + bw / 2, y + 140], radius=70, fill="#e02424")
         d.text((L / 2 - w / 2, y + 22), "ABONNE-TOI", font=f2, fill="#ffffff")
     if u > 0.6:
-        txt = "POUR SAVOIR QUI APPELAIT…"
+        txt = scene.get("carte_texte", "POUR SAVOIR QUI APPELAIT…")
         w = d.textlength(txt, font=f3)
         d.text((L / 2 - w / 2, 1160), txt, font=f3, fill=(235, 235, 245, int(255 * _doux((u - 0.6) / 0.3))))
     return img
@@ -464,6 +531,15 @@ def son(nom, duree, graine=0):
             cri = (np.sin(2 * np.pi * 2300 * u + 6 * np.sin(2 * np.pi * 7 * u))
                    + np.sin(2 * np.pi * 3110 * u)) * np.exp(-u * 1.6) * 0.12
             s[a:] += 1.6 * boum + bruit + cri
+    elif nom == "vibreur":  # bzz bzz du téléphone posé sur la table
+        s = np.zeros(n)
+        for v in VIBRE:
+            for k in range(2):
+                a = int((v + k * 0.32) * SR)
+                b = min(n, a + int(0.22 * SR))
+                if a < n:
+                    u = t[a:b] - t[a]
+                    s[a:b] += np.sign(np.sin(2 * np.pi * 165 * u)) * np.sin(np.pi * u / 0.22) * (0.6 + 0.4 * np.sin(2 * np.pi * 31 * u))
     else:
         return np.zeros(n, dtype=np.float32)
     s = s / max(1e-6, np.abs(s).max())
