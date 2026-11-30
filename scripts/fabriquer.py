@@ -18,6 +18,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import dessin  # noqa: E402
 import musique  # noqa: E402
 import nuit  # noqa: E402
+import seul  # noqa: E402
 import voix  # noqa: E402
 
 FPS = 60
@@ -149,6 +150,8 @@ def dessiner_scene(scene, n, cache, t_local, duree):
 
     if scene["decor"] == "ville":
         dessin.nuages(d, t_local + n * 7)
+    if scene["decor"] in seul.DECORS:
+        seul.arriere(img, d, scene, t_local, prog)
 
     for obj in scene.get("objets", []):
         if obj["type"] == "bus":
@@ -186,15 +189,21 @@ def dessiner_scene(scene, n, cache, t_local, duree):
         img = Image.blend(img, nuit.BLEU_NUIT, nuit.VOILE[decor])
     if decor in nuit.NUIT:
         nuit.lumieres(img, decor, t_local + n * 3, prog, lampes)
+    if decor in seul.DECORS:
+        img = seul.avant(img, scene, t_local, prog, duree)
 
     # caméra : lent zoom avant + léger travelling, sens alterné à chaque scène
     e = doux(prog)
-    z = 1.0 + 0.07 * e
+    tx, ty, dz = seul.tremblement(scene, t_local)
+    z = 1.0 + 0.07 * e + dz
     sens = 1 if n % 2 == 0 else -1
     cw, ch = L / z, H / z
     x0 = (L - cw) / 2 + sens * (L - cw) * 0.35 * (e - 0.5)
     y0 = (H - ch) * 0.62
-    return img.resize((L, H), Image.BICUBIC, box=(x0, y0, x0 + cw, y0 + ch))
+    x0 = min(max(0.0, x0 + tx), L - cw)
+    y0 = min(max(0.0, y0 + ty), H - ch)
+    img = img.resize((L, H), Image.BICUBIC, box=(x0, y0, x0 + cw, y0 + ch))
+    return seul.finale(img, scene, t_local, duree)
 
 
 # --------------------------------------------------------------------- principal
@@ -207,7 +216,7 @@ def fabriquer(chemin_histoire, sortie, hors_ligne=False):
     duree_min = float(histoire.get("duree_min", 0))
 
     print("1/4 Voix off…")
-    pistes = [voix.scene_audio(sc["texte"], voix_nom, vitesse, hauteur, tmp, n, hors_ligne)
+    pistes = [voix.scene_audio(sc["texte"], sc.get("voix", voix_nom), sc.get("vitesse", vitesse), sc.get("hauteur", hauteur), tmp, n, hors_ligne)
               for n, sc in enumerate(histoire["scenes"])]
     nb = len(pistes)
     debut_voix = 0.4
@@ -216,7 +225,7 @@ def fabriquer(chemin_histoire, sortie, hors_ligne=False):
 
     morceaux, scenes, tous_mots, t = [np.zeros(int(debut_voix * SR), dtype=np.float32)], [], [], debut_voix
     for n, (signal, mots) in enumerate(pistes):
-        duree = len(signal) / SR + PAUSE + bonus + (FIN if n == nb - 1 else 0)
+        duree = len(signal) / SR + PAUSE + bonus + (FIN if n == nb - 1 else 0) + histoire["scenes"][n].get("rallonge", 0)
         scenes.append({**histoire["scenes"][n], "debut": t if n else 0.0, "duree": duree + (t if n == 0 else 0)})
         for m in mots:
             tous_mots.append({**m, "debut": m["debut"] + t, "fin": m["fin"] + t, "scene": n})
@@ -239,6 +248,7 @@ def fabriquer(chemin_histoire, sortie, hors_ligne=False):
     else:
         fond_musical = musique.generer(duree_totale, histoire.get("ambiance", "douce"))
     fond_musical = np.pad(fond_musical, (0, max(0, len(narration) - len(fond_musical))))[: len(narration)]
+    fond_musical = seul.couper_musique(fond_musical, scenes, SR)
     v = histoire.get("volume_musique", 1.0)
     fond_musical = musique.baisser_sous_voix(fond_musical, narration, fort=0.20 * v, doux=0.075 * v)
     mix = narration + fond_musical
@@ -246,10 +256,10 @@ def fabriquer(chemin_histoire, sortie, hors_ligne=False):
         w = musique.whoosh(graine=n) * 0.07
         a = max(0, int((sc["debut"] - 0.2) * SR))
         mix[a:a + len(w)] += w[: len(mix) - a]
-    gains = {"vent": 0.10, "feu": 0.12, "reveil": 0.09, "tension": 0.16}
+    gains = {"vent": 0.10, "feu": 0.12, "reveil": 0.09, "tension": 0.16, **seul.GAINS}
     for n, sc in enumerate(scenes):  # sons d'ambiance de chaque scène
         if sc.get("son"):
-            bruit = musique.son(sc["son"], sc["duree"], graine=n) * gains.get(sc["son"], 0.1)
+            bruit = (seul.son if sc["son"] in seul.SONS else musique.son)(sc["son"], sc["duree"], graine=n) * gains.get(sc["son"], 0.1)
             a = int(sc["debut"] * SR)
             mix[a:a + len(bruit)] += bruit[: max(0, len(mix) - a)]
     mix /= max(1.0, np.abs(mix).max() / 0.98)
@@ -305,7 +315,7 @@ def fabriquer(chemin_histoire, sortie, hors_ligne=False):
             i_bloc += 1
         if blocs and blocs[i_bloc]["debut"] <= t < blocs[i_bloc]["fin"]:
             st = image_sous_titre(blocs[i_bloc], t)
-            img.paste(st, ((L - st.width) // 2, Y_SOUS_TITRES - st.height // 2), st)
+            img.paste(st, ((L - st.width) // 2, sc.get("y_sous_titres", Y_SOUS_TITRES) - st.height // 2), st)
 
         ff.stdin.write(img.tobytes())
         if f % (FPS * 10) == 0:
