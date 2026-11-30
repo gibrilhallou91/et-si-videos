@@ -1,7 +1,7 @@
 {
   "titre": "Et si tu te réveillais seul sur Terre ? (Partie 1)",
   "voix": "fr-FR-RemyMultilingualNeural",
-  "vitesse": "+4%",
+  "vitesse": "+9%",
   "hauteur": "-2Hz",
   "duree_min": 0,
   "ambiance": "mystere",
@@ -58,13 +58,13 @@
       "decor": "cabine_dedans",
       "texte": "Ne te retourne pas.",
       "voix": "fr-FR-HenriNeural",
-      "vitesse": "-15%",
+      "vitesse": "-12%",
       "hauteur": "-20Hz",
       "son": "impact",
       "ombre": true,
       "y_sous_titres": 1500,
       "carte_fin": 1.7,
-      "rallonge": 0.6,
+      "rallonge": 0.2,
       "personnages": [
         {"type": "heros", "x": 0.4, "anim": "idle", "expression": "surpris", "taille": 1.7}
       ]
