@@ -150,8 +150,8 @@ def secouer(img, t_local, duree=0.5):
     dy = int(math.cos(t_local * 77) * 22 * k)
     z = 1.04
     cw, ch = L / z, H / z
-    x0 = (L - cw) / 2 + dx
-    y0 = (H - ch) / 2 + dy
+    x0 = min(max(0.0, (L - cw) / 2 + dx), L - cw)
+    y0 = min(max(0.0, (H - ch) / 2 + dy), H - ch)
     return img.resize((L, H), Image.BICUBIC, box=(x0, y0, x0 + cw, y0 + ch))
 
 
