@@ -1,0 +1,23 @@
+{
+  "format": "gameplay",
+  "titre": "La voix dans le babyphone",
+  "voix": "fr-FR-RemyMultilingualNeural",
+  "vitesse": "+5%",
+  "hauteur": "-3Hz",
+  "ambiance": "mystere",
+  "volume_musique": 0.8,
+  "graine": 7,
+  "scenes": [
+    {"texte": "Ma petite sœur a 2 ans. Elle ne sait pas encore parler. Alors explique-moi qui lui chantait une berceuse cette nuit-là."},
+    {"texte": "Mes parents étaient sortis, je gardais Léa. Vers minuit, je l'ai couchée et j'ai pris le babyphone avec moi dans le salon."},
+    {"texte": "À 1h, j'entends un grésillement. Puis une voix de femme, très douce, qui chante.", "son": ["gresillement", "berceuse"], "rallonge": 2.6, "sombre": 0.12},
+    {"texte": "J'ai cru que le babyphone captait celui des voisins. Ça arrive.", "sombre": 0.12},
+    {"texte": "Sauf qu'à la fin de la chanson, la voix a chuchoté :", "son": "drone", "sombre": 0.25},
+    {"texte": "Dors bien, Léa.", "voix": "fr-FR-DeniseNeural", "vitesse": "-22%", "hauteur": "-4Hz", "effet": "babyphone", "son": "gresillement", "rallonge": 0.6, "sombre": 0.35},
+    {"texte": "J'ai couru jusqu'à sa chambre. Elle dormait. La fenêtre était fermée. Personne.", "son": "coeur", "sombre": 0.15},
+    {"texte": "Le lendemain, j'ai raconté ça à ma mère. Elle est devenue toute pâle. Elle m'a dit que cette berceuse, c'était celle que ma grand-mère lui chantait quand elle était petite."},
+    {"texte": "Ma grand-mère est morte trois jours avant la naissance de Léa.", "son": "drone", "sombre": 0.3, "rallonge": 0.4},
+    {"texte": "Et hier soir, Léa a dit son premier mot. Ce n'était pas « maman ».", "son": "coeur", "sombre": 0.2},
+    {"texte": "C'était « mamie ».", "vitesse": "-12%", "hauteur": "-6Hz", "son": ["boum", "drone"], "choc": true, "sombre": 0.4, "pause": 0.6}
+  ]
+}
