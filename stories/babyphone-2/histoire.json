@@ -1,0 +1,26 @@
+{
+  "format": "gameplay",
+  "titre": "La voix dans le babyphone - Partie 2",
+  "voix": "fr-FR-RemyMultilingualNeural",
+  "vitesse": "+14%",
+  "hauteur": "-3Hz",
+  "ambiance": "mystere",
+  "volume_musique": 0.8,
+  "graine": 11,
+  "duree_titre": 3.4,
+  "scenes": [
+    {"texte": "Partie 2. Après le premier mot de Léa, j'aurais dû débrancher ce babyphone. Je ne l'ai pas fait.", "son": "drone", "pause": 0.2},
+    {"texte": "Cette nuit-là, je l'ai posé à côté de mon lit, le volume à fond."},
+    {"texte": "À 3h, le grésillement est revenu. Puis la même berceuse… sauf que cette fois, Léa chantait avec elle.", "son": ["gresillement", "berceuse"], "rallonge": 1.6, "sombre": 0.12},
+    {"texte": "Je me suis levé sans faire de bruit. La porte de sa chambre était entrouverte.", "sombre": 0.15},
+    {"texte": "Léa était debout dans son lit. Elle fixait le coin de la pièce… et elle souriait.", "son": "coeur", "sombre": 0.25},
+    {"texte": "Dans le coin, il n'y avait personne. Juste le vieux fauteuil à bascule de ma grand-mère.", "son": "drone", "sombre": 0.25},
+    {"texte": "Et il se balançait. Tout seul.", "sombre": 0.35, "rallonge": 0.3},
+    {"texte": "Derrière moi, dans ma chambre, le babyphone a chuchoté :", "son": "drone", "sombre": 0.3},
+    {"texte": "Retourne te coucher.", "voix": "fr-FR-DeniseNeural", "vitesse": "-15%", "hauteur": "-4Hz", "effet": "babyphone", "son": "gresillement", "rallonge": 0.35, "sombre": 0.4},
+    {"texte": "J'ai allumé la lumière. Le fauteuil s'est arrêté net. Léa dormait déjà.", "son": "coeur", "sombre": 0.15},
+    {"texte": "Le lendemain, j'ai demandé à ma mère pourquoi elle avait mis le fauteuil de mamie dans la chambre de Léa."},
+    {"texte": "Elle m'a regardé bizarrement. Elle m'a dit : ce fauteuil, on l'a jeté il y a deux ans.", "son": "drone", "sombre": 0.3, "rallonge": 0.2},
+    {"texte": "Alors pourquoi… il est toujours dans sa chambre ?", "vitesse": "-5%", "hauteur": "-6Hz", "son": ["boum", "drone"], "choc": true, "sombre": 0.4, "pause": 0.4}
+  ]
+}
