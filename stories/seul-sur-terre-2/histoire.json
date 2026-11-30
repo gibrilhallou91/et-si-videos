@@ -1,0 +1,80 @@
+{
+  "titre": "Et si tu te réveillais seul sur Terre ? (Partie 2)",
+  "voix": "fr-FR-RemyMultilingualNeural",
+  "vitesse": "+9%",
+  "hauteur": "-2Hz",
+  "duree_min": 0,
+  "ambiance": "mystere",
+  "scenes": [
+    {
+      "decor": "cabine_dedans",
+      "texte": "Tu ne t'es pas retourné… mais tu l'entendais respirer. Juste derrière toi.",
+      "son": "souffle",
+      "ombre": true,
+      "ombre_debut": -1,
+      "y_sous_titres": 1500,
+      "personnages": [
+        {"type": "heros", "x": 0.4, "anim": "idle", "expression": "surpris", "taille": 1.7}
+      ]
+    },
+    {
+      "decor": "cabine_dedans",
+      "texte": "Compte jusqu'à trois… et cours.",
+      "voix": "fr-FR-HenriNeural",
+      "vitesse": "-12%",
+      "hauteur": "-20Hz",
+      "son": "souffle",
+      "ombre": true,
+      "ombre_debut": -1,
+      "y_sous_titres": 1500,
+      "personnages": [
+        {"type": "heros", "x": 0.4, "anim": "idle", "expression": "surpris", "taille": 1.7}
+      ]
+    },
+    {
+      "decor": "rue_vide",
+      "texte": "Tu cours sans te retourner. Derrière toi, des pas… qui ne font aucun bruit.",
+      "son": "vent",
+      "personnages": [
+        {"type": "heros", "x0": 0.02, "x1": 0.8, "anim": "panique", "expression": "surpris"}
+      ]
+    },
+    {
+      "decor": "cuisine",
+      "texte": "Chez toi, tu verrouilles tout. Puis ton téléphone vibre.",
+      "son": "vibreur",
+      "personnages": [
+        {"type": "heros", "x": 0.42, "anim": "idle", "expression": "surpris"}
+      ]
+    },
+    {
+      "decor": "sms",
+      "texte": "Un message… envoyé depuis ton propre numéro.",
+      "son": "vibreur",
+      "y_sous_titres": 1810,
+      "sms": [
+        {"texte": "C'est moi."},
+        {"texte": "Toi, dans 10 ans."}
+      ]
+    },
+    {
+      "decor": "sms",
+      "texte": "Ils ne sont pas partis. Ils se cachent… de toi.",
+      "voix": "fr-FR-HenriNeural",
+      "vitesse": "-10%",
+      "hauteur": "-20Hz",
+      "son": "vibreur",
+      "sans_musique": true,
+      "y_sous_titres": 1810,
+      "carte_fin": 1.7,
+      "carte_titre": "PARTIE 3",
+      "carte_texte": "POUR SAVOIR POURQUOI…",
+      "sms": [
+        {"texte": "C'est moi.", "t": -5},
+        {"texte": "Toi, dans 10 ans.", "t": -5},
+        {"texte": "Ils ne sont pas partis.", "t": 0.5},
+        {"texte": "Ils se cachent… de TOI.", "rouge": true, "t": 1.9}
+      ]
+    }
+  ]
+}
