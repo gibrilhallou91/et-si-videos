@@ -6,10 +6,12 @@ from PIL import Image, ImageDraw
 
 import dessin
 import nuit
+import zombie2  # partie 2 : base militaire, scanner, labo
 from dessin import H, L, SOL
 
 DECORS = {"ville_zombie", "classe_alarme", "supermarche", "supermarche_nuit", "toit_helico", "helico_interieur"}
-VOILE = {"supermarche_nuit": 0.48}
+DECORS = DECORS | zombie2.DECORS
+VOILE = {"supermarche_nuit": 0.48, **zombie2.VOILE}
 ROUGE = Image.new("RGB", (L, H), (200, 20, 20))
 
 _r = random.Random(11)
@@ -75,6 +77,8 @@ def _supermarche(d, rnd, de_nuit):
 
 
 def decor_zombie(nom):
+    if nom in zombie2.DECORS:
+        return zombie2.decor(nom)
     img = Image.new("RGB", (L, H), "#000000")
     d = ImageDraw.Draw(img)
     rnd = random.Random(nom)
@@ -168,6 +172,8 @@ def dessiner_helico(img, x, t):
 
 # --------------------------------------------------------------------- effets animés
 def effets(img, nom, t, prog):
+    if nom in zombie2.DECORS:
+        return zombie2.effets(img, nom, t, prog)
     d = ImageDraw.Draw(img, "RGBA")
     if nom == "ville_zombie":
         for x0, y, v, a in BROUILLARD:  # brume verdâtre au sol
@@ -199,6 +205,8 @@ def effets(img, nom, t, prog):
 
 def fond(img, nom, t):
     """Animations derrière les personnages."""
+    if nom in zombie2.DECORS:
+        return zombie2.fond(img, nom, t)
     d = ImageDraw.Draw(img, "RGBA")
     if nom == "supermarche_nuit":
         porte = Image.new("RGBA", (230, SOL - 40 - 875), (0, 0, 0, 0))
