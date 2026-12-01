@@ -1,0 +1,94 @@
+{
+  "titre": "Et si des zombies attaquaient ta ville ?",
+  "voix": "fr-FR-RemyMultilingualNeural",
+  "vitesse": "+7%",
+  "hauteur": "-2Hz",
+  "duree_min": 65,
+  "ambiance": "mystere",
+  "scenes": [
+    {
+      "decor": "ville_zombie",
+      "texte": "Et si un jour, des zombies attaquaient ta ville ?",
+      "son": "grognements",
+      "personnages": [
+        {"type": "zombie", "x0": 0.95, "x1": 0.8, "anim": "zombie", "plan": -1, "taille": 0.7},
+        {"type": "zombie2", "x0": 0.1, "x1": 0.22, "anim": "zombie", "plan": -1, "taille": 0.65},
+        {"type": "heros", "x": 0.5, "anim": "parle", "taille": 1.15}
+      ]
+    },
+    {
+      "decor": "classe_alarme",
+      "son": "alarme",
+      "secousse": 0.6,
+      "texte": "Tout commence en plein cours de maths. L'alarme se met à hurler, et par la fenêtre, tu vois ton prof de sport… marcher très bizarrement.",
+      "personnages": [
+        {"type": "heros", "x": 0.55, "anim": "panique", "expression": "surpris"},
+        {"type": "enfant", "x": 0.83, "anim": "idle", "expression": "surpris"}
+      ]
+    },
+    {
+      "decor": "ville_zombie",
+      "etiquette": "12 H 04",
+      "son": "grognements",
+      "texte": "Tu attrapes ton petit frère, et vous courez sans vous retourner. Les zombies sont lents… mais ils ne s'arrêtent jamais.",
+      "personnages": [
+        {"type": "zombie2", "x0": -0.25, "x1": 0.12, "anim": "zombie", "plan": -1},
+        {"type": "zombie", "x0": -0.45, "x1": -0.05, "anim": "zombie", "plan": -1},
+        {"type": "frere", "x0": 0.15, "x1": 0.62, "anim": "marche"},
+        {"type": "heros", "x0": 0.3, "x1": 0.85, "anim": "marche"}
+      ]
+    },
+    {
+      "decor": "supermarche",
+      "etiquette": "JOUR 3",
+      "texte": "Vous vous cachez dans un supermarché. Des barricades partout, des conserves pour manger… et une seule règle : ne jamais faire de bruit.",
+      "personnages": [
+        {"type": "heros", "x": 0.3, "anim": "parle"},
+        {"type": "frere", "x": 0.72, "anim": "idle"}
+      ]
+    },
+    {
+      "decor": "supermarche_nuit",
+      "son": "conserve",
+      "secousse": 1.0,
+      "texte": "Mais cette nuit-là, ton frère fait tomber une boîte de conserve. Le bruit résonne… et dehors, des centaines de grognements répondent.",
+      "personnages": [
+        {"type": "heros", "x": 0.26, "anim": "idle", "expression": "surpris", "lampe": true},
+        {"type": "frere", "x": 0.76, "anim": "panique", "expression": "surpris"}
+      ]
+    },
+    {
+      "decor": "toit_helico",
+      "etiquette": "JOUR 5",
+      "son": "helico",
+      "secousse": 0.35,
+      "texte": "Au lever du soleil, un hélicoptère se pose sur le toit. Un soldat crie : montez, vite ! Vous êtes sauvés.",
+      "objets": [
+        {"type": "helico", "x": 0.58}
+      ],
+      "personnages": [
+        {"type": "soldat", "x": 0.85, "anim": "parle"},
+        {"type": "heros", "x": 0.17, "anim": "saute"},
+        {"type": "frere", "x": 0.36, "anim": "saute"}
+      ]
+    },
+    {
+      "decor": "helico_interieur",
+      "son": "helico",
+      "zoom": 0.16,
+      "texte": "Mais dans l'hélicoptère, ton frère remonte doucement sa manche. Sur son bras… il y a une morsure.",
+      "personnages": [
+        {"type": "heros", "x": 0.2, "anim": "idle", "expression": "surpris"},
+        {"type": "frere", "x": 0.6, "anim": "montre", "expression": "triste", "taille": 1.3, "style": {"morsure": true}}
+      ]
+    },
+    {
+      "decor": "helico_interieur",
+      "son": "helico",
+      "texte": "Et toi… tu le dirais au soldat, ou tu garderais le secret ? Dis-le en commentaire, je veux savoir !",
+      "personnages": [
+        {"type": "heros", "x": 0.42, "anim": "parle", "taille": 1.3}
+      ]
+    }
+  ]
+}
