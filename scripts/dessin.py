@@ -47,6 +47,12 @@ PERSOS = {
                    coiffure="courte", echelle=1.0),
     "frere": dict(peau="#f2c79a", haut="#1d6fd1", bas="#2b3a55", cheveux="#5a3418",
                   coiffure="courte", echelle=0.82),
+    "zombie": dict(peau="#86b36b", haut="#5d6b78", bas="#3f4a3c", cheveux="#2b2b2b",
+                   coiffure="courte", dechire=True, expression="zombie", echelle=1.25),
+    "zombie2": dict(peau="#9cbf7a", haut="#8a4f3a", bas="#2f3a4a", cheveux="#5a3418",
+                    coiffure="longue", dechire=True, expression="zombie", echelle=1.2),
+    "soldat": dict(peau="#d9a77c", haut="#4b5d3a", bas="#3d4a2e", cheveux="#222222",
+                   coiffure="courte", casque=True, echelle=1.3),
 }
 
 # tailles de base (enfant), en pixels
@@ -92,6 +98,11 @@ def dessiner_tete(d, cx, haut, s, spec, t, expression="normal", parle=False):
     d.rectangle([x0 - 6 * s, y0, x0 + 14 * s, y0 + tt * 0.5], fill=spec["cheveux"])
     d.rectangle([x0 + tt * 0.55, y0 + tt * 0.2, x0 + tt * 0.8, y0 + tt * 0.32], fill=spec["cheveux"])
 
+    if expression == "zombie":
+        _visage_zombie(d, cx, y0, tt, s, t)
+        _accessoires_tete(d, cx, x0, y0, tt, s, spec)
+        return
+
     # yeux (clignent toutes les ~3 s)
     cligne = (t % 3.1) < 0.12
     ye_l, ye_h = 18 * s, (30 if expression == "surpris" else 24) * s
@@ -105,7 +116,17 @@ def dessiner_tete(d, cx, haut, s, spec, t, expression="normal", parle=False):
 
     # bouche
     by = y0 + tt * 0.78
-    if expression == "surpris":
+    if expression == "triste":
+        for sens in (-1, 1):  # sourcils tombants
+            ex = cx + sens * tt * 0.2
+            d.polygon([(ex - 14 * s, y0 + tt * 0.38 - (6 * s if sens < 0 else -2 * s)),
+                       (ex + 14 * s, y0 + tt * 0.38 - (-2 * s if sens < 0 else 6 * s)),
+                       (ex + 14 * s, y0 + tt * 0.38 + (4 * s if sens < 0 else -2 * s)),
+                       (ex - 14 * s, y0 + tt * 0.38 + 2 * s)], fill=spec["cheveux"])
+        d.rectangle([cx - 22 * s, by + 2 * s, cx + 22 * s, by + 8 * s], fill="#6b1d1d")
+        d.rectangle([cx - 28 * s, by + 8 * s, cx - 20 * s, by + 14 * s], fill="#6b1d1d")
+        d.rectangle([cx + 20 * s, by + 8 * s, cx + 28 * s, by + 14 * s], fill="#6b1d1d")
+    elif expression == "surpris":
         d.rectangle([cx - 14 * s, by - 8 * s, cx + 14 * s, by + 18 * s], fill="#6b1d1d")
     elif parle and math.sin(t * 13) > -0.1:
         ouv = 10 + 10 * abs(math.sin(t * 13))
@@ -115,6 +136,32 @@ def dessiner_tete(d, cx, haut, s, spec, t, expression="normal", parle=False):
         d.rectangle([cx - 26 * s, by - 8 * s, cx - 18 * s, by], fill="#6b1d1d")
         d.rectangle([cx + 18 * s, by - 8 * s, cx + 26 * s, by], fill="#6b1d1d")
 
+    _accessoires_tete(d, cx, x0, y0, tt, s, spec)
+
+
+def _visage_zombie(d, cx, y0, tt, s, t):
+    """Yeux vides, cernes, bouche ouverte avec dents."""
+    for ex in (cx - tt * 0.2, cx + tt * 0.2):
+        ey = y0 + tt * 0.44
+        d.rectangle([ex - 15 * s, ey - 4 * s, ex + 15 * s, ey + 30 * s], fill="#4f6b3f")
+        d.rectangle([ex - 11 * s, ey, ex + 11 * s, ey + 22 * s], fill="#f1eeb0")
+        d.rectangle([ex - 3 * s, ey + 8 * s, ex + 3 * s, ey + 14 * s], fill="#b01818")
+    by = y0 + tt * 0.74
+    ouv = 18 + 6 * abs(math.sin(t * 2.5))
+    d.rectangle([cx - 28 * s, by - 4 * s, cx + 28 * s, by + ouv * s], fill="#3a1010")
+    for k in range(4):
+        x = cx - 24 * s + k * 14 * s
+        d.rectangle([x, by - 4 * s, x + 8 * s, by + 4 * s], fill="#e8e4c8")
+    d.line([cx + tt * 0.28, y0 + tt * 0.2, cx + tt * 0.38, y0 + tt * 0.42], fill="#4f6b3f", width=max(1, int(4 * s)))
+
+
+def _accessoires_tete(d, cx, x0, y0, tt, s, spec):
+    if spec.get("casque"):
+        d.rectangle([x0 - 12 * s, y0 - 34 * s, x0 + tt + 12 * s, y0 + tt * 0.28], fill="#4b5d3a")
+        d.rectangle([x0 - 18 * s, y0 + tt * 0.22, x0 + tt + 18 * s, y0 + tt * 0.32], fill="#3a4a2c")
+        d.rectangle([x0 + tt * 0.15, y0 - 20 * s, x0 + tt * 0.35, y0], fill="#5d7048")
+        d.line([x0 + 4 * s, y0 + tt * 0.3, cx - 20 * s, y0 + tt * 0.95], fill="#2a2a2a", width=max(1, int(4 * s)))
+        d.line([x0 + tt - 4 * s, y0 + tt * 0.3, cx + 20 * s, y0 + tt * 0.95], fill="#2a2a2a", width=max(1, int(4 * s)))
     if spec.get("couronne"):
         cy = y0 - 14 * s
         pts = [(x0, cy), (x0, cy - 50 * s), (x0 + tt * 0.25, cy - 22 * s), (cx, cy - 62 * s),
@@ -156,6 +203,17 @@ def dessiner_perso(d, cx, pieds, spec, t, anim="idle", expression="normal", tail
         decal_x = math.sin(t * 45) * 3 * s
         bras_g, bras_d = 28 + 3 * math.sin(t * 40), -28 - 3 * math.sin(t * 40)
         rebond = abs(math.sin(t * 30)) * 3 * s
+    elif anim == "zombie":  # bras tendus, démarche lente et chaloupée
+        decal_x = math.sin(t * 1.7) * 9 * s
+        bras_g = -96 + 7 * math.sin(t * 2.2)
+        bras_d = 96 + 7 * math.sin(t * 2.2 + 1.3)
+        ph = math.sin(t * 3.2)
+        jambe_a = (12 * ph, -12 * ph)
+        rebond = abs(ph) * 5 * s
+    elif anim == "montre":  # montre son bras
+        bras_g = -78 + 3 * math.sin(t * 2)
+        bras_d = 8 + 3 * math.sin(t * 2)
+        rebond = abs(math.sin(t * 2.4)) * 3 * s
     elif anim == "leve_main":
         bras_d = 172 + 10 * math.sin(t * 7)
         rebond = abs(math.sin(t * 2.4)) * 4 * s
@@ -179,13 +237,30 @@ def dessiner_perso(d, cx, pieds, spec, t, anim="idle", expression="normal", tail
         d.rectangle([cx - tronc_l * 0.32, tronc_haut + tronc_h * 0.6, cx + tronc_l * 0.32, hanche_y - 10 * s], fill="#b01f1f")
         for sx in (-0.15, 0.15):
             d.rectangle([cx + tronc_l * sx - 3 * s, tronc_haut, cx + tronc_l * sx + 3 * s, tronc_haut + 46 * s], fill="#f1f1f1")
+    if spec.get("dechire"):  # vêtements abîmés
+        sombre = teinte(spec["haut"], 0.6)
+        for k in range(5):
+            x = cx - tronc_l / 2 + k * tronc_l / 5
+            d.polygon([(x, hanche_y + 2), (x + tronc_l / 10, hanche_y - 26 * s), (x + tronc_l / 5, hanche_y + 2)], fill=sombre)
+        d.ellipse([cx - 40 * s, tronc_haut + 40 * s, cx - 8 * s, tronc_haut + 70 * s], fill=sombre)
+        d.ellipse([cx + 14 * s, tronc_haut + 90 * s, cx + 44 * s, tronc_haut + 112 * s], fill="#5a2a22")
     if spec.get("cravate"):
         d.polygon([(cx - 12 * s, tronc_haut), (cx + 12 * s, tronc_haut), (cx + 16 * s, tronc_haut + 110 * s),
                    (cx, tronc_haut + 128 * s), (cx - 16 * s, tronc_haut + 110 * s)], fill="#9b1c31")
     # bras (gauche de l'écran = angle négatif pour lever vers l'extérieur)
     epaule_y = tronc_haut + 10 * s
-    _membre(d, (cx - tronc_l / 2 - bras_l / 2, epaule_y), bras_l, membre_h, bras_g, spec["haut"], spec["peau"])
+    _membre(d, (cx - tronc_l / 2 - bras_l / 2, epaule_y), bras_l, membre_h, bras_g, spec["haut"], spec["peau"],
+            0.6 if spec.get("morsure") else 0.26)  # manche remontée si morsure
     _membre(d, (cx + tronc_l / 2 + bras_l / 2, epaule_y), bras_l, membre_h, bras_d, spec["haut"], spec["peau"])
+    if spec.get("morsure"):  # morsure sur l'avant-bras gauche
+        a = math.radians(bras_g)
+        mx = cx - tronc_l / 2 - bras_l / 2 + math.sin(a) * membre_h * 0.62
+        my = epaule_y + math.cos(a) * membre_h * 0.62
+        d.ellipse([mx - 22 * s, my - 15 * s, mx + 22 * s, my + 15 * s], fill="#6b2f4f", outline="#3a1428")
+        for k in range(5):
+            dx = (k - 2) * 8 * s
+            d.rectangle([mx + dx - 2 * s, my - 9 * s, mx + dx + 2 * s, my - 4 * s], fill="#c0182a")
+            d.rectangle([mx + dx - 2 * s, my + 4 * s, mx + dx + 2 * s, my + 9 * s], fill="#c0182a")
     # tête
     dessiner_tete(d, cx, tronc_haut - tete, s, spec, t, expression, parle=(anim == "parle"))
     return s
@@ -350,6 +425,9 @@ def decor(nom):
             d.rectangle([x, y, x + rnd.randint(20, 46), y + rnd.randint(14, 30)],
                         fill=rnd.choice(["#ffffff", "#e63946", "#ffd166", "#06d6a0"]))
     else:
+        import zombie  # décors zombies (fichier zombie.py)
+        if nom in zombie.DECORS:
+            return zombie.decor_zombie(nom)
         from nuit import decor_nuit  # décors de nuit (fichier nuit.py)
         return decor_nuit(nom)
     return vignette(img), devant
