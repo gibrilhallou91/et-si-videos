@@ -104,6 +104,28 @@ def son(nom, duree, graine=0):
         env = np.linspace(0.3, 1.0, n)
         s = (np.sin(2 * np.pi * 55 * t) + np.sin(2 * np.pi * 55.6 * t) + 0.5 * np.sin(2 * np.pi * 82.4 * t)
              + 0.12 * np.sin(2 * np.pi * 880 * t) * np.sin(2 * np.pi * 0.5 * t)) * env
+    elif nom == "alarme":  # sirène à deux tons
+        f = np.where(np.sin(2 * np.pi * 1.3 * t) > 0, 960, 720)
+        s = np.sin(2 * np.pi * np.cumsum(f) / SR) * 0.8
+    elif nom == "grognements":
+        s = _grognements(n, t, rnd)
+    elif nom == "conserve":  # boîte qui tombe à 1,3 s, puis grognements qui montent
+        s = np.zeros(n)
+        a = int(1.3 * SR)
+        k = np.arange(n - a) / SR
+        for fq, g in ((523, 1.0), (1187, 0.7), (1840, 0.5), (2630, 0.35)):
+            s[a:] += g * np.sin(2 * np.pi * fq * k) * np.exp(-k * 5)
+        for r in (0.35, 0.6, 0.8):  # rebonds
+            b = a + int(r * SR)
+            if b < n:
+                kk = np.arange(n - b) / SR
+                s[b:] += 0.4 * np.sin(2 * np.pi * 1187 * kk) * np.exp(-kk * 14)
+        g = _grognements(n, t, rnd) * np.clip((t - 3.0) / 3.0, 0, 1) * 1.3
+        s = s + g
+    elif nom == "helico":  # battement du rotor
+        bruit = _moyenne_glissante(rnd.standard_normal(n), 25)
+        env = (0.5 + 0.5 * np.cos(2 * np.pi * 17 * t)) ** 6
+        s = bruit * env * 3 + 0.4 * np.sin(2 * np.pi * 34 * t) * env
     else:
         return np.zeros(n, dtype=np.float32)
     s = s / max(1e-6, np.abs(s).max())
@@ -112,3 +134,17 @@ def son(nom, duree, graine=0):
         s[:f] *= np.linspace(0, 1, f)
         s[-f:] *= np.linspace(1, 0, f)
     return s.astype(np.float32)
+
+
+def _grognements(n, t, rnd):
+    """Plusieurs voix de zombies : notes graves rauques qui gonflent et retombent."""
+    s = np.zeros(n)
+    for v in range(5):
+        f0 = rnd.uniform(62, 110)
+        f = f0 * (1 + 0.06 * np.sin(2 * np.pi * rnd.uniform(0.3, 0.9) * t + v))
+        phase = 2 * np.pi * np.cumsum(f) / SR
+        voix = sum(np.sin(k * phase) / k for k in range(1, 7))
+        env = np.clip(np.sin(2 * np.pi * rnd.uniform(0.12, 0.3) * t + rnd.uniform(0, 6)), 0, 1) ** 2
+        s += voix * env
+    s += _moyenne_glissante(rnd.standard_normal(n), 12) * 0.6 * (s != 0)
+    return s
