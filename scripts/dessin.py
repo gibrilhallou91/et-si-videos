@@ -144,7 +144,7 @@ def _visage_zombie(d, cx, y0, tt, s, t):
     for ex in (cx - tt * 0.2, cx + tt * 0.2):
         ey = y0 + tt * 0.44
         d.rectangle([ex - 15 * s, ey - 4 * s, ex + 15 * s, ey + 30 * s], fill="#4f6b3f")
-        d.rectangle([ex - 11 * s, ey, ex + 11 * s, ey + 22 * s], fill="#f1eeb0")
+        d.rectangle([ex - 11 * s, ey, ex + 11 * s, ey + 22 * s], fill="#c6f27a")
         d.rectangle([ex - 3 * s, ey + 8 * s, ex + 3 * s, ey + 14 * s], fill="#b01818")
     by = y0 + tt * 0.74
     ouv = 18 + 6 * abs(math.sin(t * 2.5))
