@@ -1,0 +1,31 @@
+name: Voix seule
+
+on:
+  push:
+    paths:
+      - "voix/**/texte.json"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  voix:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Installer edge-tts
+        run: pip install edge-tts
+      - name: Generer la voix
+        run: python voix/generer.py
+      - name: Ranger la voix dans le depot
+        run: |
+          git config user.name "github-actions"
+          git config user.email "github-actions@users.noreply.github.com"
+          git add voix
+          git commit -m "Voix generee" || echo "rien a enregistrer"
+          git push
