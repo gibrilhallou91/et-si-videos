@@ -6,6 +6,7 @@ Usage :
 """
 import argparse
 import json
+import math
 import subprocess
 import sys
 import tempfile
@@ -20,6 +21,7 @@ import musique  # noqa: E402
 import nuit  # noqa: E402
 import seul  # noqa: E402
 import voix  # noqa: E402
+import zombie  # noqa: E402
 
 FPS = 60
 PAUSE = 0.55        # silence entre deux scènes (s)
@@ -152,6 +154,8 @@ def dessiner_scene(scene, n, cache, t_local, duree):
         dessin.nuages(d, t_local + n * 7)
     if scene["decor"] in seul.DECORS:
         seul.arriere(img, d, scene, t_local, prog)
+    if scene["decor"] in zombie.DECORS:
+        zombie.fond(img, scene["decor"], t_local + n * 3)
 
     for obj in scene.get("objets", []):
         if obj["type"] == "bus":
@@ -161,8 +165,12 @@ def dessiner_scene(scene, n, cache, t_local, duree):
             d = ImageDraw.Draw(img, "RGBA")
         elif obj["type"] == "telescope":
             nuit.dessiner_telescope(d, obj["x"])
+        elif obj["type"] == "helico":
+            zombie.dessiner_helico(img, obj["x"], t_local)
+            d = ImageDraw.Draw(img, "RGBA")
 
-    persos = sorted(scene.get("personnages", []), key=lambda p: dessin.PERSOS[p["type"]].get("echelle", 1), reverse=True)
+    persos = sorted(scene.get("personnages", []),
+                    key=lambda p: (p.get("plan", 0), -dessin.PERSOS[p["type"]].get("echelle", 1)))
     lampes = []
     for p in persos:
         spec = {**dessin.PERSOS[p["type"]], **p.get("style", {})}
@@ -174,7 +182,7 @@ def dessiner_scene(scene, n, cache, t_local, duree):
             x, anim = p["x"], p.get("anim", "idle")
         decal = sum(map(ord, p["type"])) % 100 / 37  # décale les animations entre persos
         s = dessin.dessiner_perso(d, x * L, dessin.SOL, spec, t_local + decal, anim,
-                                  p.get("expression", "normal"), p.get("taille", 1.0))
+                                  p.get("expression", spec.get("expression", "normal")), p.get("taille", 1.0))
         if p.get("pupitre"):
             dessin.dessiner_pupitre(d, x * L, s)
         if p.get("lampe"):
@@ -187,7 +195,11 @@ def dessiner_scene(scene, n, cache, t_local, duree):
     decor = scene["decor"]
     if decor in nuit.VOILE:  # ambiance de nuit : on assombrit, puis on ajoute les lumières
         img = Image.blend(img, nuit.BLEU_NUIT, nuit.VOILE[decor])
-    if decor in nuit.NUIT:
+    if decor in zombie.VOILE:
+        img = Image.blend(img, nuit.BLEU_NUIT, zombie.VOILE[decor])
+    if decor in zombie.DECORS:
+        zombie.effets(img, decor, t_local + n * 3, prog)
+    if decor in nuit.NUIT or (lampes and decor in zombie.DECORS):
         nuit.lumieres(img, decor, t_local + n * 3, prog, lampes)
     if decor in seul.DECORS:
         img = seul.avant(img, scene, t_local, prog, duree)
@@ -195,7 +207,12 @@ def dessiner_scene(scene, n, cache, t_local, duree):
     # caméra : lent zoom avant + léger travelling, sens alterné à chaque scène
     e = doux(prog)
     tx, ty, dz = seul.tremblement(scene, t_local)
-    z = 1.0 + 0.07 * e + dz
+    if scene.get("secousse"):  # tremblement de caméra (alarme, impact, hélico)
+        f = scene["secousse"]
+        tx += f * 14 * (math.sin(t_local * 37) + 0.6 * math.sin(t_local * 23 + 1))
+        ty += f * 14 * (math.sin(t_local * 31 + 2) + 0.6 * math.sin(t_local * 19))
+        dz += 0.03
+    z = 1.0 + scene.get("zoom", 0.07) * e + dz
     sens = 1 if n % 2 == 0 else -1
     cw, ch = L / z, H / z
     x0 = (L - cw) / 2 + sens * (L - cw) * 0.35 * (e - 0.5)
@@ -259,7 +276,8 @@ def fabriquer(chemin_histoire, sortie, hors_ligne=False):
         w = musique.whoosh(graine=n) * 0.07
         a = max(0, int((sc["debut"] - 0.2) * SR))
         mix[a:a + len(w)] += w[: len(mix) - a]
-    gains = {"vent": 0.10, "feu": 0.12, "reveil": 0.09, "tension": 0.16, **seul.GAINS}
+    gains = {"vent": 0.10, "feu": 0.12, "reveil": 0.09, "tension": 0.16,
+             "alarme": 0.06, "grognements": 0.13, "conserve": 0.15, "helico": 0.12, **seul.GAINS}
     for n, sc in enumerate(scenes):  # sons d'ambiance de chaque scène
         if sc.get("son"):
             bruit = (seul.son if sc["son"] in seul.SONS else musique.son)(sc["son"], sc["duree"], graine=n) * gains.get(sc["son"], 0.1)
