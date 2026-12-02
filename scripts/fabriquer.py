@@ -277,7 +277,7 @@ def fabriquer(chemin_histoire, sortie, hors_ligne=False):
         a = max(0, int((sc["debut"] - 0.2) * SR))
         mix[a:a + len(w)] += w[: len(mix) - a]
     gains = {"vent": 0.10, "feu": 0.12, "reveil": 0.09, "tension": 0.16,
-             "alarme": 0.06, "grognements": 0.13, "conserve": 0.15, "helico": 0.12, **seul.GAINS}
+             "alarme": 0.022, "grognements": 0.13, "conserve": 0.15, "helico": 0.045, **seul.GAINS}
     for n, sc in enumerate(scenes):  # sons d'ambiance de chaque scène
         if sc.get("son"):
             bruit = (seul.son if sc["son"] in seul.SONS else musique.son)(sc["son"], sc["duree"], graine=n) * gains.get(sc["son"], 0.1)
