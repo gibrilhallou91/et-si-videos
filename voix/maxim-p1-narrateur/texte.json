@@ -1,0 +1,13 @@
+{
+  "voix": "fr-FR-RemyMultilingualNeural",
+  "vitesse": "+6%",
+  "hauteur": "-2Hz",
+  "scenes": [
+    "Il a trente ans. Il vit encore chez ses parents. Et chaque nuit… il fait ça.",
+    "Sa chambre ? Un vrai champ de bataille.",
+    "Ses ongles ? On n'en parle pas.",
+    "Sa dernière douche ? Personne ne s'en souvient.",
+    "Mais ce soir… tout va changer.",
+    "Alors, qu'est-ce que Maxim doit faire en premier ? Une douche, ou s'inscrire à la salle ? Dis-le en commentaire !"
+  ]
+}
