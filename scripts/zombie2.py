@@ -6,10 +6,11 @@ from PIL import Image, ImageDraw
 
 import dessin
 import nuit
+import zombie3  # partie 3 : métro, grand labo
 from dessin import H, L, SOL
 
-DECORS = {"base_militaire", "base_scanner", "base_alerte", "laboratoire", "base_nuit"}
-VOILE = {"base_nuit": 0.42}
+DECORS = {"base_militaire", "base_scanner", "base_alerte", "laboratoire", "base_nuit"} | zombie3.DECORS
+VOILE = {"base_nuit": 0.42, **zombie3.VOILE}
 ROUGE = Image.new("RGB", (L, H), (200, 20, 20))
 
 _r = random.Random(23)
@@ -73,6 +74,8 @@ def _scanner(devant, d_fond):
 
 
 def decor(nom):
+    if nom in zombie3.DECORS:
+        return zombie3.decor(nom)
     img = Image.new("RGB", (L, H), "#000000")
     d = ImageDraw.Draw(img)
     devant = None
@@ -134,6 +137,8 @@ def decor(nom):
 
 
 def fond(img, nom, t):
+    if nom in zombie3.DECORS:
+        return zombie3.fond(img, nom, t)
     d = ImageDraw.Draw(img, "RGBA")
     if nom == "base_nuit":
         nuit.dessiner_etoiles(d, nuit.ETOILES["ville_nuit"], t)
@@ -159,6 +164,8 @@ def fond(img, nom, t):
 
 
 def effets(img, nom, t, prog):
+    if nom in zombie3.DECORS:
+        return zombie3.effets(img, nom, t, prog)
     d = ImageDraw.Draw(img, "RGBA")
     if nom == "base_militaire":
         a = math.radians(-60 + 25 * math.sin(t * 0.8))  # projecteur qui balaye
