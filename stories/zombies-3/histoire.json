@@ -1,0 +1,89 @@
+{
+  "titre": "Et si des zombies attaquaient ta ville ? PARTIE 3",
+  "voix": "fr-FR-RemyMultilingualNeural",
+  "vitesse": "+7%",
+  "hauteur": "-2Hz",
+  "duree_min": 65,
+  "ambiance": "mystere",
+  "scenes": [
+    {
+      "decor": "base_nuit",
+      "son": "grognements",
+      "secousse": 0.4,
+      "texte": "La base est envahie… et ton petit frère est peut-être le seul remède au monde.",
+      "personnages": [
+        {"type": "zombie", "x0": 0.7, "x1": 0.55, "anim": "zombie", "plan": -1, "taille": 0.75},
+        {"type": "frere", "x": 0.3, "anim": "panique", "expression": "surpris"},
+        {"type": "heros", "x": 0.12, "anim": "idle", "expression": "surpris"}
+      ]
+    },
+    {
+      "decor": "laboratoire",
+      "son": "alarme",
+      "secousse": 0.4,
+      "texte": "La docteure te tend un tube de son sang : emmène-le au grand labo de la ville voisine, vite !",
+      "personnages": [
+        {"type": "adulte", "x": 0.75, "anim": "parle", "style": {"haut": "#f4f4f4", "cheveux": "#2d1b10", "coiffure": "longue"}},
+        {"type": "heros", "x": 0.3, "anim": "idle", "expression": "surpris"},
+        {"type": "frere", "x": 0.5, "anim": "idle", "expression": "triste"}
+      ]
+    },
+    {
+      "decor": "metro",
+      "etiquette": "JOUR 8",
+      "son": "vent",
+      "texte": "Le seul chemin, c'est le métro. Dans le noir, ta lampe éclaire les rails… et au loin, quelque chose avance vers vous.",
+      "personnages": [
+        {"type": "frere", "x0": -0.1, "x1": 0.3, "anim": "marche"},
+        {"type": "heros", "x0": 0.05, "x1": 0.48, "anim": "marche", "lampe": true}
+      ]
+    },
+    {
+      "decor": "metro",
+      "son": "grognements",
+      "zoom": 0.14,
+      "texte": "C'est le soldat de l'hélico. Il fonce sur ton frère… puis s'arrête net. Il le renifle… et s'enfuit. Les zombies ont peur de lui.",
+      "personnages": [
+        {"type": "soldat", "x0": 1.1, "x1": 0.72, "anim": "zombie", "expression": "zombie", "style": {"peau": "#86b36b", "dechire": true}},
+        {"type": "frere", "x": 0.42, "anim": "idle", "expression": "surpris"},
+        {"type": "heros", "x": 0.18, "anim": "idle", "expression": "surpris", "lampe": true}
+      ]
+    },
+    {
+      "decor": "grand_labo",
+      "etiquette": "JOUR 9",
+      "texte": "Au grand labo, les scientifiques travaillent toute la nuit. Au matin, le vaccin est prêt.",
+      "personnages": [
+        {"type": "adulte", "x": 0.8, "anim": "parle", "style": {"haut": "#f4f4f4", "cheveux": "#6b6b6b"}},
+        {"type": "frere", "x": 0.52, "anim": "saute"},
+        {"type": "heros", "x": 0.28, "anim": "saute"}
+      ]
+    },
+    {
+      "decor": "base_militaire",
+      "etiquette": "JOUR 20",
+      "texte": "Un par un, les zombies redeviennent humains. Même le soldat de l'hélico. Il te serre la main et dit : merci.",
+      "personnages": [
+        {"type": "soldat", "x": 0.72, "anim": "parle"},
+        {"type": "heros", "x": 0.3, "anim": "saute"},
+        {"type": "frere", "x": 0.5, "anim": "idle"}
+      ]
+    },
+    {
+      "decor": "chambre_nuit",
+      "son": "tension",
+      "zoom": 0.18,
+      "texte": "Mais une nuit, tu ouvres la porte de sa chambre… et ses yeux brillent en vert.",
+      "personnages": [
+        {"type": "frere", "x": 0.4, "anim": "idle", "expression": "zombie", "taille": 1.25}
+      ]
+    },
+    {
+      "decor": "chambre_nuit",
+      "texte": "Alors, il est encore ton frère ou plus du tout ? Dis-le en commentaire, et abonne-toi pour la partie 4 !",
+      "personnages": [
+        {"type": "heros", "x": 0.33, "anim": "parle", "taille": 1.3}
+      ]
+    }
+  ]
+}
